@@ -1,3 +1,5 @@
+import 'platform_media.dart';
+
 class Influencer {
   final String id;
   final String name;
@@ -9,7 +11,7 @@ class Influencer {
   final String contactSecondary;
   final String emailPersonal;
   final String emailWork;
-  final Map<String, String> socialLinks; // {ig, x, snap, yt, tg}
+  final Map<String, String> socialLinks; // {ig, x, snap, yt, tg, li}
   final List<String> collabs;
   final String category;
   final double pricePerReel;
@@ -21,6 +23,13 @@ class Influencer {
   final double rating;
   final String followersCount;
   final String bio;
+
+  // Omni-Platform Extended Metrics & Feeds
+  final List<PlatformMedia> mediaFeed;
+  final DateTime? lastSyncedAt;
+  final String youtubeSubs;
+  final String linkedinConnections;
+  final String twitterFollowers;
 
   const Influencer({
     required this.id,
@@ -45,11 +54,65 @@ class Influencer {
     this.rating = 4.9,
     this.followersCount = "45K",
     this.bio = "Creating captivating digital stories and driving authentic regional engagement.",
+    this.mediaFeed = const [],
+    this.lastSyncedAt,
+    this.youtubeSubs = "120K",
+    this.linkedinConnections = "18K",
+    this.twitterFollowers = "25K",
   });
 
   bool get isGold => membershipTier == "gold";
   bool get isBurgundy => membershipTier == "burgundy";
   bool get isPremium => isGold || isBurgundy;
+
+  // Convenience getters for top content per platform
+  PlatformMedia? get topInstagramReel {
+    try {
+      return mediaFeed.firstWhere(
+        (m) => m.platform == SocialPlatform.instagram && m.isFeatured,
+        orElse: () => mediaFeed.firstWhere((m) => m.platform == SocialPlatform.instagram),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  PlatformMedia? get topYouTubeVideo {
+    try {
+      return mediaFeed.firstWhere(
+        (m) => m.platform == SocialPlatform.youtube && m.isFeatured,
+        orElse: () => mediaFeed.firstWhere((m) => m.platform == SocialPlatform.youtube),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  PlatformMedia? get topLinkedInPost {
+    try {
+      return mediaFeed.firstWhere(
+        (m) => m.platform == SocialPlatform.linkedin && m.isFeatured,
+        orElse: () => mediaFeed.firstWhere((m) => m.platform == SocialPlatform.linkedin),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  PlatformMedia? get topTwitterPost {
+    try {
+      return mediaFeed.firstWhere(
+        (m) => m.platform == SocialPlatform.twitter && m.isFeatured,
+        orElse: () => mediaFeed.firstWhere((m) => m.platform == SocialPlatform.twitter),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<PlatformMedia> getMediaForPlatform(SocialPlatform platform) {
+    return mediaFeed.where((m) => m.platform == platform).toList();
+  }
 
   Influencer copyWith({
     String? id,
@@ -74,6 +137,11 @@ class Influencer {
     double? rating,
     String? followersCount,
     String? bio,
+    List<PlatformMedia>? mediaFeed,
+    DateTime? lastSyncedAt,
+    String? youtubeSubs,
+    String? linkedinConnections,
+    String? twitterFollowers,
   }) {
     return Influencer(
       id: id ?? this.id,
@@ -98,6 +166,11 @@ class Influencer {
       rating: rating ?? this.rating,
       followersCount: followersCount ?? this.followersCount,
       bio: bio ?? this.bio,
+      mediaFeed: mediaFeed ?? this.mediaFeed,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      youtubeSubs: youtubeSubs ?? this.youtubeSubs,
+      linkedinConnections: linkedinConnections ?? this.linkedinConnections,
+      twitterFollowers: twitterFollowers ?? this.twitterFollowers,
     );
   }
 

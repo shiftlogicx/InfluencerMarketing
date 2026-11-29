@@ -1,7 +1,17 @@
 import '../models/influencer.dart';
+import 'social_sync_service.dart';
 
 class MockData {
-  static final List<Influencer> initialInfluencers = [
+  static List<Influencer> get initialInfluencers {
+    return _rawInfluencers.map((inf) {
+      return inf.copyWith(
+        mediaFeed: SocialSyncService.generateDefaultMediaForCreator(inf),
+        lastSyncedAt: DateTime.now().subtract(Duration(hours: (inf.name.hashCode % 12).abs() + 1)),
+      );
+    }).toList();
+  }
+
+  static final List<Influencer> _rawInfluencers = [
     Influencer(
       id: "inf_pune_01",
       name: "Aanya Deshmukh",

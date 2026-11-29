@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pulse_logo.dart';
+import '../widgets/creator_media_header_carousel.dart';
 import 'auth_sso_dialog.dart';
 import 'influencer_detail_modal.dart';
 
@@ -383,7 +384,7 @@ class LandingPageView extends StatelessWidget {
               crossAxisCount: isWide ? 3 : 1,
               crossAxisSpacing: 18,
               mainAxisSpacing: 18,
-              childAspectRatio: 0.85,
+              childAspectRatio: isWide ? 0.65 : 0.72,
             ),
             itemCount: sample.length,
             itemBuilder: (ctx, idx) {
@@ -402,11 +403,9 @@ class LandingPageView extends StatelessWidget {
                     children: [
                       ClipRRect(
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                        child: Image.network(
-                          creator.portfolioImages[0],
-                          height: 160,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
+                        child: CreatorMediaHeaderCarousel(
+                          influencer: creator,
+                          onCardTapped: () => InfluencerDetailModal.show(context, creator, appState),
                         ),
                       ),
                       Padding(

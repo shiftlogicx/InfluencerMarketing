@@ -3,7 +3,9 @@ import 'package:http/http.dart' as http;
 import '../models/influencer.dart';
 import '../models/brand_user.dart';
 import '../models/profile_view.dart';
+import '../models/platform_media.dart';
 import 'mock_data.dart';
+import 'social_sync_service.dart';
 
 class SupabaseService {
   static const String url = "https://zmbutpslrmbrqncuiowr.supabase.co";
@@ -392,7 +394,18 @@ class SupabaseService {
       images = (json['portfolio_images'] as List).map((e) => e.toString()).toList();
     }
 
-    return Influencer(
+    List<PlatformMedia> mediaFeed = [];
+    if (json['media_feed'] is List && (json['media_feed'] as List).isNotEmpty) {
+      mediaFeed = (json['media_feed'] as List)
+          .map((m) => PlatformMedia.fromMap(m as Map<String, dynamic>))
+          .toList();
+    } else if (json['social_links'] is Map && (json['social_links'] as Map)['media_feed'] is List) {
+      mediaFeed = ((json['social_links'] as Map)['media_feed'] as List)
+          .map((m) => PlatformMedia.fromMap(m as Map<String, dynamic>))
+          .toList();
+    }
+
+    final inf = Influencer(
       id: json['id']?.toString() ?? "inf_${DateTime.now().millisecondsSinceEpoch}",
       name: json['name']?.toString() ?? "Creator",
       age: int.tryParse(json['age']?.toString() ?? "24") ?? 24,
@@ -417,6 +430,20 @@ class SupabaseService {
       rating: double.tryParse(json['rating']?.toString() ?? "4.9") ?? 4.9,
       impressionsCount: int.tryParse(json['impressions_count']?.toString() ?? "0") ?? 0,
       viewsCount: int.tryParse(json['views_count']?.toString() ?? "0") ?? 0,
+      youtubeSubs: json['youtube_subs']?.toString() ?? "120K",
+      linkedinConnections: json['linkedin_connections']?.toString() ?? "18K",
+      twitterFollowers: json['twitter_followers']?.toString() ?? "25K",
+      mediaFeed: mediaFeed,
+      lastSyncedAt: json['last_synced_at'] != null ? DateTime.tryParse(json['last_synced_at']) : null,
     );
+
+    // If mediaFeed is not in Supabase yet, dynamically populate with default multi-platform media feeds!
+    if (inf.mediaFeed.isEmpty) {
+      return inf.copyWith(
+        mediaFeed: SocialSyncService.generateDefaultMediaForCreator(inf),
+        lastSyncedAt: DateTime.now().subtract(const Duration(hours: 2)),
+      );
+    }
+    return inf;
   }
 }

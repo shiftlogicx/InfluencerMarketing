@@ -2,13 +2,25 @@ import 'package:flutter/material.dart';
 import '../models/influencer.dart';
 import '../models/brand_user.dart';
 import '../models/profile_view.dart';
+import '../models/platform_media.dart';
 import 'mock_data.dart';
+import 'social_sync_service.dart';
 import 'supabase_service.dart';
 
 class AppState extends ChangeNotifier {
   // Navigation State: whether user is on the Public Homepage or inside the Platform Dashboard
-  bool _isInApp = false;
+  bool _isInApp = true;
   bool get isInApp => _isInApp;
+
+  // Omni-Channel Inspector & Active Media State
+  Influencer? _selectedInspectorInfluencer;
+  Influencer? get selectedInspectorInfluencer => _selectedInspectorInfluencer;
+
+  PlatformMedia? _activePlayingMedia;
+  PlatformMedia? get activePlayingMedia => _activePlayingMedia;
+
+  bool _isSyncingFeeds = false;
+  bool get isSyncingFeeds => _isSyncingFeeds;
 
   // Authentication State
   bool _isAuthenticated = false;
@@ -110,6 +122,11 @@ class AppState extends ChangeNotifier {
 
   AppState() {
     _activeInfluencer = _influencers[0];
+    if (_influencers.isNotEmpty) {
+      _selectedInspectorInfluencer = _influencers[0];
+      _activePlayingMedia = _influencers[0].topInstagramReel ??
+          (_influencers[0].mediaFeed.isNotEmpty ? _influencers[0].mediaFeed[0] : null);
+    }
     _seedInitialViews();
     loadFromSupabase();
   }
@@ -160,6 +177,9 @@ class AppState extends ChangeNotifier {
           (inf) => inf.membershipTier == 'gold',
           orElse: () => _influencers[0],
         );
+        _selectedInspectorInfluencer = _influencers[0];
+        _activePlayingMedia = _influencers[0].topInstagramReel ??
+            (_influencers[0].mediaFeed.isNotEmpty ? _influencers[0].mediaFeed[0] : null);
       }
 
       final dbViews = await SupabaseService.fetchProfileViews();
@@ -507,6 +527,46 @@ class AppState extends ChangeNotifier {
 
     SupabaseService.recordProfileView(newView);
     notifyListeners();
+  }
+
+  void selectInspectorInfluencer(Influencer influencer, {PlatformMedia? initialMedia}) {
+    _selectedInspectorInfluencer = influencer;
+    _activePlayingMedia = initialMedia ??
+        influencer.topInstagramReel ??
+        (influencer.mediaFeed.isNotEmpty ? influencer.mediaFeed.first : null);
+    notifyListeners();
+  }
+
+  void setActivePlayingMedia(PlatformMedia media) {
+    _activePlayingMedia = media;
+    notifyListeners();
+  }
+
+  void closeInspector() {
+    _selectedInspectorInfluencer = null;
+    _activePlayingMedia = null;
+    notifyListeners();
+  }
+
+  Future<void> syncInfluencerFeeds(String influencerId) async {
+    final idx = _influencers.indexWhere((e) => e.id == influencerId);
+    if (idx == -1) return;
+
+    _isSyncingFeeds = true;
+    notifyListeners();
+
+    try {
+      final updated = await SocialSyncService.syncFeedsForCreator(_influencers[idx]);
+      _influencers[idx] = updated;
+      if (_selectedInspectorInfluencer?.id == influencerId) {
+        _selectedInspectorInfluencer = updated;
+      }
+      _statusBanner = "✨ Live feeds synced for ${updated.name}! Latest reels and shorts refreshed.";
+    } catch (_) {
+    } finally {
+      _isSyncingFeeds = false;
+      notifyListeners();
+    }
   }
 
   // Unlock single creator coordinates or full Brand Pass (Promo: ₹0 ~₹49~)

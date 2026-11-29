@@ -146,3 +146,40 @@ INSERT INTO public.users_influencer (
     'burgundy', 'Evidence-based strength training, hypertrophy science, and metabolic health.', '210K', 4.98, 4600, 680
 )
 ON CONFLICT (id) DO NOTHING;
+
+
+-- ==============================================================================
+-- MIGRATION: Omni-Platform Video Streaming & Sync Columns
+-- Run this in the Supabase Dashboard SQL Editor (https://supabase.com/dashboard/project/zmbutpslrmbrqncuiowr/sql)
+-- ==============================================================================
+ALTER TABLE public.users_influencer 
+ADD COLUMN IF NOT EXISTS media_feed JSONB DEFAULT '[]'::jsonb;
+
+ALTER TABLE public.users_influencer 
+ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE public.users_influencer 
+ADD COLUMN IF NOT EXISTS youtube_subs TEXT DEFAULT '120K';
+
+ALTER TABLE public.users_influencer 
+ADD COLUMN IF NOT EXISTS linkedin_connections TEXT DEFAULT '18K';
+
+ALTER TABLE public.users_influencer 
+ADD COLUMN IF NOT EXISTS twitter_followers TEXT DEFAULT '25K';
+
+-- ==============================================================================
+-- SCHEDULED AUTO-SYNC CRON TRIGGER (Runs sync-creator-feeds Edge Function Daily)
+-- Requires pg_cron and pg_net extensions enabled in Supabase Database > Extensions
+-- ==============================================================================
+-- SELECT cron.schedule(
+--   'daily-creator-feed-sync',
+--   '0 2 * * *', -- Everyday at 2:00 AM UTC
+--   $$
+--   SELECT net.http_post(
+--     url := 'https://zmbutpslrmbrqncuiowr.supabase.co/functions/v1/sync-creator-feeds',
+--     headers := '{"Content-Type": "application/json", "Authorization": "Bearer YOUR_SERVICE_ROLE_KEY"}'::jsonb,
+--     body := '{}'::jsonb
+--   );
+--   $$
+-- );
+

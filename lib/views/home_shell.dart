@@ -482,7 +482,12 @@ class _HomeShellState extends State<HomeShell> {
             appState: state,
             onSelectInfluencer: (creator) {
               state.recordProfileClick(creator, state.filteredInfluencers);
-              InfluencerDetailModal.show(context, creator, state);
+              final isWide = MediaQuery.of(context).size.width > 900;
+              if (isWide) {
+                state.selectInspectorInfluencer(creator);
+              } else {
+                InfluencerDetailModal.show(context, creator, state);
+              }
             },
           );
         case 1:
@@ -494,7 +499,12 @@ class _HomeShellState extends State<HomeShell> {
             appState: state,
             onSelectInfluencer: (creator) {
               state.recordProfileClick(creator, state.filteredInfluencers);
-              InfluencerDetailModal.show(context, creator, state);
+              final isWide = MediaQuery.of(context).size.width > 900;
+              if (isWide) {
+                state.selectInspectorInfluencer(creator);
+              } else {
+                InfluencerDetailModal.show(context, creator, state);
+              }
             },
           );
       }

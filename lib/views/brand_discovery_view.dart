@@ -1,10 +1,13 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../models/influencer.dart';
+import '../models/platform_media.dart';
 import '../services/app_state.dart';
 import '../services/mock_data.dart';
 import '../services/web_auth_bridge.dart';
 import '../theme/app_theme.dart';
+import '../widgets/creator_media_header_carousel.dart';
+import 'omni_channel_inspector_view.dart';
 import 'paywall_modal.dart';
 
 class BrandDiscoveryView extends StatefulWidget {
@@ -57,12 +60,12 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
-        horizontal: isWide ? 40 : 16,
+        horizontal: isWide ? 32 : 16,
         vertical: 24,
       ),
       child: Center(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 1200),
+          constraints: const BoxConstraints(maxWidth: 1440),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -146,11 +149,32 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
 
               const SizedBox(height: 20),
 
-              // Creators Grid
+              // Creators Grid & Split Master-Detail View
               if (filtered.isEmpty)
                 _buildEmptyState()
+              else if (isWide && state.selectedInspectorInfluencer != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Left Column (Feed): 58%
+                    Expanded(
+                      flex: 58,
+                      child: _buildCreatorsGrid(filtered, state, isSplitView: true),
+                    ),
+                    const SizedBox(width: 24),
+                    // Right Column (Omni-Channel Inspector): 42%
+                    Expanded(
+                      flex: 42,
+                      child: OmniChannelInspectorView(
+                        influencer: state.selectedInspectorInfluencer!,
+                        appState: state,
+                        onClose: () => state.closeInspector(),
+                      ),
+                    ),
+                  ],
+                )
               else
-                _buildCreatorsGrid(filtered, state),
+                _buildCreatorsGrid(filtered, state, isSplitView: false),
             ],
           ),
         ),
@@ -389,13 +413,17 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
     );
   }
 
-  Widget _buildCreatorsGrid(List<Influencer> influencers, AppState state) {
+  Widget _buildCreatorsGrid(List<Influencer> influencers, AppState state, {bool isSplitView = false}) {
     final screenWidth = MediaQuery.of(context).size.width;
     int crossAxisCount = 3;
-    if (screenWidth < 650) {
-      crossAxisCount = 1;
-    } else if (screenWidth < 1000) {
-      crossAxisCount = 2;
+    if (isSplitView) {
+      crossAxisCount = screenWidth > 1280 ? 2 : 1;
+    } else {
+      if (screenWidth < 680) {
+        crossAxisCount = 1;
+      } else if (screenWidth < 1100) {
+        crossAxisCount = 2;
+      }
     }
 
     return GridView.builder(
@@ -405,7 +433,7 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
         crossAxisCount: crossAxisCount,
         crossAxisSpacing: 18,
         mainAxisSpacing: 18,
-        childAspectRatio: 0.68,
+        childAspectRatio: isSplitView ? (screenWidth > 1280 ? 0.65 : 0.72) : 0.66,
       ),
       itemCount: influencers.length,
       itemBuilder: (ctx, idx) {
@@ -419,25 +447,41 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
   Widget _buildCreatorTeaserCard(Influencer creator, bool isUnlocked, List<Influencer> currentFeed) {
     final isBurgundy = creator.isBurgundy;
     final isGold = creator.isGold;
+    final isWide = MediaQuery.of(context).size.width > 900;
+    final isSelectedInInspector = widget.appState.selectedInspectorInfluencer?.id == creator.id;
+
+    void handleSelectCreator({PlatformMedia? media}) {
+      widget.appState.recordProfileClick(creator, currentFeed);
+      if (isWide) {
+        widget.appState.selectInspectorInfluencer(creator, initialMedia: media);
+      } else {
+        widget.onSelectInfluencer(creator);
+      }
+    }
 
     return InkWell(
-      onTap: () {
-        widget.appState.recordProfileClick(creator, currentFeed);
-        widget.onSelectInfluencer(creator);
-      },
+      onTap: () => handleSelectCreator(),
       borderRadius: BorderRadius.circular(22),
       child: Container(
         decoration: BoxDecoration(
           color: AppTheme.surface,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: isBurgundy
-                ? AppTheme.royalBurgundy.withValues(alpha: 0.5)
-                : (isGold ? AppTheme.appleGold.withValues(alpha: 0.4) : AppTheme.borderSubtle),
-            width: (isBurgundy || isGold) ? 1.5 : 1,
+            color: isSelectedInInspector
+                ? AppTheme.appleBlue
+                : (isBurgundy
+                    ? AppTheme.royalBurgundy.withValues(alpha: 0.5)
+                    : (isGold ? AppTheme.appleGold.withValues(alpha: 0.4) : AppTheme.borderSubtle)),
+            width: isSelectedInInspector ? 2.0 : ((isBurgundy || isGold) ? 1.5 : 1),
           ),
           boxShadow: [
-            if (isBurgundy)
+            if (isSelectedInInspector)
+              BoxShadow(
+                color: AppTheme.appleBlue.withValues(alpha: 0.2),
+                blurRadius: 18,
+                spreadRadius: 2,
+              )
+            else if (isBurgundy)
               BoxShadow(
                 color: AppTheme.royalBurgundy.withValues(alpha: 0.12),
                 blurRadius: 18,
@@ -453,241 +497,182 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Image Carousel / Hero Image
-            Stack(
-              children: [
-                SizedBox(
-                  height: 190,
-                  width: double.infinity,
-                  child: Image.network(
-                    creator.portfolioImages.isNotEmpty
-                        ? creator.portfolioImages[0]
-                        : "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
-                    fit: BoxFit.cover,
-                    loadingBuilder: (c, child, progress) {
-                      if (progress == null) return child;
-                      return Container(color: AppTheme.surfaceElevated);
-                    },
-                  ),
-                ),
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.85),
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                    ),
-                  ),
-                ),
-                // Tier Badge
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Row(
-                    children: [
-                      if (isBurgundy)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.royalBurgundy,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.diamond, color: Colors.white, size: 11),
-                              SizedBox(width: 4),
-                              Text("BURGUNDY VIP", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
-                            ],
-                          ),
-                        )
-                      else if (isGold)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.appleGold,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.stars, color: Colors.black, size: 11),
-                              SizedBox(width: 4),
-                              Text("GOLD CREATOR", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.black)),
-                            ],
-                          ),
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.black54,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text("VERIFIED", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white70)),
-                        ),
-                    ],
-                  ),
-                ),
-                // Price Tag
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black87,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.borderSubtle),
-                    ),
-                    child: Text(
-                      "₹${creator.pricePerReel.toInt()} / reel",
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
-                  ),
-                ),
-                // Creator Name + Location
-                Positioned(
-                  bottom: 12,
-                  left: 14,
-                  right: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        creator.name,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white),
-                      ),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on, size: 12, color: AppTheme.appleBlue),
-                          const SizedBox(width: 4),
-                          Text(
-                            "${creator.city}, ${creator.state}",
-                            style: const TextStyle(fontSize: 11, color: Colors.white70),
-                          ),
-                          const Spacer(),
-                          const Icon(Icons.star, size: 12, color: AppTheme.appleGold),
-                          const SizedBox(width: 3),
-                          Text(
-                            "${creator.rating}",
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
-                          ),
-                        ],
-                      )
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Swipeable Multi-Platform Media Header Carousel
+              CreatorMediaHeaderCarousel(
+                influencer: creator,
+                onMediaTapped: (media) => handleSelectCreator(media: media),
+                onCardTapped: () => handleSelectCreator(),
+              ),
 
-            // Card Body Info
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
+              // Creator Identification & Badges
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Category & Followers
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surfaceElevated,
-                            borderRadius: BorderRadius.circular(6),
+                        if (isBurgundy)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.royalBurgundy,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text("BURGUNDY VIP", style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                          )
+                        else if (isGold)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.appleGold,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text("GOLD", style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Colors.black)),
+                          )
+                        else
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text("VERIFIED", style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: Colors.white70)),
                           ),
-                          child: Text(
-                            creator.category,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.appleBlue),
-                          ),
-                        ),
+                        const Spacer(),
+                        const Icon(Icons.star, size: 12, color: AppTheme.appleGold),
+                        const SizedBox(width: 3),
                         Text(
-                          "${creator.followersCount} Reach",
-                          style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+                          "${creator.rating}",
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 8),
-
-                    // Past Collaborations chips
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: creator.collabs.take(3).map((collab) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surfaceElevated,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppTheme.borderFaint),
-                          ),
-                          child: Text(
-                            collab,
-                            style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                          ),
-                        );
-                      }).toList(),
+                    const SizedBox(height: 6),
+                    Text(
+                      creator.name,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
-
-                    const Spacer(),
-
-                    // Clean Contact Information Preview (Blurred if not unlocked, clean if unlocked)
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceElevated,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isUnlocked
-                              ? AppTheme.appleGreen.withValues(alpha: 0.3)
-                              : AppTheme.borderSubtle,
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on, size: 11, color: AppTheme.appleBlue),
+                        const SizedBox(width: 3),
+                        Text(
+                          "${creator.city}, ${creator.state}",
+                          style: const TextStyle(fontSize: 11, color: Colors.white70),
                         ),
-                      ),
-                      child: isUnlocked
-                          ? _buildUnlockedContactDetails(creator)
-                          : _buildBlurredContactPreview(),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // Clean action button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 38,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          widget.appState.recordProfileClick(creator, currentFeed);
-                          widget.onSelectInfluencer(creator);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.surfaceElevated,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          elevation: 0,
-                          side: const BorderSide(color: AppTheme.borderSubtle),
-                        ),
-                        child: const Text("View Profile", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
+
+              // Card Body Info
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Category & Followers
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceElevated,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              creator.category,
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.appleBlue),
+                            ),
+                          ),
+                          Text(
+                            "${creator.followersCount} Reach",
+                            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Past Collaborations chips
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: creator.collabs.take(3).map((collab) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceElevated,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: AppTheme.borderFaint),
+                            ),
+                            child: Text(
+                              collab,
+                              style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+
+                      const Spacer(),
+
+                      // Clean Contact Information Preview
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceElevated,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isUnlocked
+                                ? AppTheme.appleGreen.withValues(alpha: 0.3)
+                                : AppTheme.borderSubtle,
+                          ),
+                        ),
+                        child: isUnlocked
+                            ? _buildUnlockedContactDetails(creator)
+                            : _buildBlurredContactPreview(),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Clean action button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 38,
+                        child: ElevatedButton(
+                          onPressed: () => handleSelectCreator(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isSelectedInInspector ? AppTheme.appleBlue : AppTheme.surfaceElevated,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            elevation: 0,
+                            side: BorderSide(
+                              color: isSelectedInInspector ? AppTheme.appleBlue : AppTheme.borderSubtle,
+                            ),
+                          ),
+                          child: Text(
+                            isWide ? (isSelectedInInspector ? "Viewing in Inspector" : "Stream & View Profile") : "View Profile",
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   // Natural blurred contact preview without tacky paywall spam
   Widget _buildBlurredContactPreview() {
