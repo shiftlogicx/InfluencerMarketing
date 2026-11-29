@@ -79,6 +79,9 @@ class PlatformMedia {
       case SocialPlatform.youtube:
         return "https://www.youtube-nocookie.com/embed/$externalId?autoplay=1&mute=1&playsinline=1&rel=0";
       case SocialPlatform.instagram:
+        if (mediaUrl.contains("/p/")) {
+          return "https://www.instagram.com/p/$externalId/embed/";
+        }
         return "https://www.instagram.com/reel/$externalId/embed/";
       case SocialPlatform.linkedin:
         return "https://www.linkedin.com/embed/feed/update/$externalId";
