@@ -78,6 +78,7 @@ class AppState extends ChangeNotifier {
   BrandUser get brandUser => _brandUser;
 
   // Active Influencer Profile (for creator portal view)
+  bool _hasCustomCreatorProfile = false;
   late Influencer _activeInfluencer;
   Influencer get activeInfluencer => _activeInfluencer;
 
@@ -176,10 +177,12 @@ class AppState extends ChangeNotifier {
       final dbInfluencers = await SupabaseService.fetchInfluencers();
       if (dbInfluencers.isNotEmpty) {
         _influencers = dbInfluencers;
-        _activeInfluencer = _influencers.firstWhere(
-          (inf) => inf.membershipTier == 'gold',
-          orElse: () => _influencers[0],
-        );
+        if (!_hasCustomCreatorProfile && !_isAuthenticated) {
+          _activeInfluencer = _influencers.firstWhere(
+            (inf) => inf.membershipTier == 'gold',
+            orElse: () => _influencers[0],
+          );
+        }
         _selectedInspectorInfluencer = _influencers[0];
         _activePlayingMedia = _influencers[0].topInstagramReel ??
             (_influencers[0].mediaFeed.isNotEmpty ? _influencers[0].mediaFeed[0] : null);
@@ -372,12 +375,26 @@ class AppState extends ChangeNotifier {
     );
     SupabaseService.markUserOnboarded(_userEmail);
 
-    _statusBanner = "Brand onboarding completed! Welcome to Influencer Pulse.";
+    _statusBanner = "Brand onboarding completed! Welcome to influencer.io.";
     notifyListeners();
+
+    // Dispatch real WhatsApp welcome message via Supabase Edge Function
+    SupabaseService.sendWhatsAppWelcome(
+      recipientPhone: phone.trim(),
+      recipientName: contactPerson.trim(),
+      role: 'brand',
+      businessName: companyName.trim(),
+    ).then((waRes) {
+      if (waRes['ok'] == true) {
+        _statusBanner = "Brand onboarding completed! Welcome WhatsApp sent to ${phone.trim()}.";
+        notifyListeners();
+      }
+    });
   }
 
   void completeCreatorOnboarding(Influencer updated) {
     _isCreatorOnboarded = true;
+    _hasCustomCreatorProfile = true;
     _activeInfluencer = updated;
     final idx = _influencers.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
@@ -389,8 +406,17 @@ class AppState extends ChangeNotifier {
     SupabaseService.saveInfluencer(updated, lat: _latitude, lng: _longitude, isOnboarded: true);
     SupabaseService.markUserOnboarded(_userEmail);
 
-    _statusBanner = "Creator profile successfully published and saved to Supabase!";
+    _statusBanner = "Creator profile published on influencer.io!";
     notifyListeners();
+
+    if (updated.contactPrimary.trim().isNotEmpty) {
+      SupabaseService.sendWhatsAppWelcome(
+        recipientPhone: updated.contactPrimary.trim(),
+        recipientName: updated.name,
+        role: 'influencer',
+        influencerTier: updated.membershipTier,
+      );
+    }
   }
 
   void enterAppWithRole(String role) {
@@ -545,6 +571,17 @@ class AppState extends ChangeNotifier {
     _profileViews.insert(0, newView);
 
     SupabaseService.recordProfileView(newView);
+    if (clicked.contactPrimary.trim().isNotEmpty) {
+      SupabaseService.sendWhatsAppProfileViewAlert(
+        influencerPhone: clicked.contactPrimary.trim(),
+        influencerTier: clicked.membershipTier,
+        brandName: newView.brandName,
+        brandPerson: _brandUser.name,
+        brandPhone: phone,
+        brandLocation: "$area, $city",
+        brandCategory: clicked.category,
+      );
+    }
     notifyListeners();
   }
 

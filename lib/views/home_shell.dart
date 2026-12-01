@@ -150,7 +150,7 @@ class _HomeShellState extends State<HomeShell> {
                 PulseLogoMark(size: 32, isBrand: isBrand),
                 const SizedBox(width: 10),
                 Text(
-                  "Influencer Pulse",
+                  "influencer.io",
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.5,

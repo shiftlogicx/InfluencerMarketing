@@ -186,7 +186,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                 const PulseLogoMark(size: 30, isBrand: true),
                 const SizedBox(width: 10),
                 const Text(
-                  "influencer pulse",
+                  "influencer.io",
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -537,7 +537,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                         const PulseLogoMark(size: 24, isBrand: true),
                         const SizedBox(width: 8),
                         const Text(
-                          "influencer pulse",
+                          "influencer.io",
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
                         if (isWide) ...[
@@ -842,7 +842,7 @@ class _LandingPageViewState extends State<LandingPageView> {
 
               // WHY INFLUENCER PULSE?
               const Text(
-                "WHY INFLUENCER PULSE?",
+                "WHY INFLUENCER.IO?",
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -1608,7 +1608,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                     letterSpacing: -1,
                   ),
                   children: const [
-                    TextSpan(text: "How Influencer Pulse "),
+                    TextSpan(text: "How influencer.io "),
                     TextSpan(text: "Compares", style: TextStyle(color: _neonGreen)),
                   ],
                 ),
@@ -1650,7 +1650,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                                     children: [
                                       PulseLogoMark(size: 18, isBrand: true),
                                       SizedBox(width: 6),
-                                      Text("influencer pulse", style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                                      Text("influencer.io", style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white)),
                                     ],
                                   ),
                                 ),
@@ -1759,7 +1759,7 @@ class _LandingPageViewState extends State<LandingPageView> {
       ),
       (
         "What do creators see when a brand views their profile?",
-        "If a brand only views a creator profile without sending an inquiry, the creator sees blurred initials + the brand's visible location area, and can unblur for ₹0 promo. Direct inquiries immediately share verified brand contact details."
+        "If a brand only views a creator profile without sending an inquiry, free-tier creators see an alert that someone viewed their profile and can upgrade to Gold or Burgundy membership to reveal their name & contact number."
       ),
       (
         "Are creator reels & portfolios updated live?",
@@ -1982,7 +1982,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                               PulseLogoMark(size: 30, isBrand: true),
                               SizedBox(width: 10),
                               Text(
-                                "influencer pulse",
+                                "influencer.io",
                                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
                               ),
                             ],
@@ -2029,7 +2029,7 @@ class _LandingPageViewState extends State<LandingPageView> {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  "influencer pulse",
+                  "influencer.io",
                   style: TextStyle(
                     fontSize: isWide ? 112 : 48,
                     fontWeight: FontWeight.w800,

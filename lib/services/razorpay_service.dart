@@ -1,6 +1,6 @@
 class RazorpayService {
   static const String defaultKeyId = "rzp_test_InfluencerPulse2026";
-  static const String merchantName = "Influencer Pulse Technologies";
+  static const String merchantName = "influencer.io Technologies";
   static const String merchantEmail = "shiftlogiciq@gmail.com";
 
   static Map<String, dynamic> createCheckoutOptions({

@@ -5,6 +5,7 @@ import '../models/influencer.dart';
 import '../models/profile_view.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
+import 'paywall_modal.dart';
 
 class NotificationEngineView extends StatelessWidget {
   final AppState appState;
@@ -72,20 +73,23 @@ class NotificationEngineView extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Brand Inquiries & Profile Views",
-                  style: Theme.of(context).textTheme.displayMedium,
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  "Whenever a local business searches your niche and views your media kit, an inbound alert is logged here.",
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Brand Inquiries & Profile Views",
+                    style: Theme.of(context).textTheme.displayMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    "Whenever a local business searches your niche and views your media kit, an inbound alert is logged here.",
+                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
@@ -162,7 +166,14 @@ class NotificationEngineView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w500)),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+                ),
+              ),
+              const SizedBox(width: 6),
               Icon(icon, size: 16, color: color),
             ],
           ),
@@ -247,7 +258,7 @@ class NotificationEngineView extends StatelessWidget {
         ? view.brandLocation.split(',').last.trim()
         : "Pune";
     final phoneText = view.brandPhone.isNotEmpty ? view.brandPhone : "+91 98220 81132";
-    final isUnlocked = view.isUnlockedByCreator;
+    final isUnlocked = isGoldOrBurgundy || view.isUnlockedByCreator;
 
     // Stage 2: Direct Inquiry from brand
     if (isDirectInquiry) {
@@ -402,13 +413,18 @@ class NotificationEngineView extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       const Icon(Icons.phone_android, size: 12, color: AppTheme.appleBlue),
-                      const SizedBox(width: 4),
                       Text(phoneText, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
-                      const SizedBox(width: 8),
-                      Text("• $areaText, $locationCity • ${view.brandEmail}", style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      Text(
+                        "• $areaText, $locationCity • ${view.brandEmail}",
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                      ),
                     ],
                   ),
                 ],
@@ -493,15 +509,16 @@ class NotificationEngineView extends StatelessWidget {
                   const SizedBox(height: 5),
 
                   // Location clearly visible!
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       const Icon(Icons.location_on, size: 13, color: AppTheme.appleBlue),
-                      const SizedBox(width: 4),
                       Text(
                         "From $areaText, $locationCity",
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
                       ),
-                      const SizedBox(width: 8),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: ImageFiltered(
@@ -513,7 +530,7 @@ class NotificationEngineView extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    "Brand from $areaText inspected your media kit & reel pricing.",
+                    "Someone from $areaText viewed your profile. Purchase Gold or Burgundy membership to reveal their name & contact number.",
                     style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
                   ),
                 ],
@@ -522,13 +539,7 @@ class NotificationEngineView extends StatelessWidget {
             const SizedBox(width: 12),
             ElevatedButton(
               onPressed: () {
-                appState.unlockProfileViewDetails(view.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text("Brand Identity Unlocked (~₹149~ FREE)! Reach out on ${view.brandPhone}."),
-                    backgroundColor: AppTheme.appleGreen,
-                  ),
-                );
+                PaywallModal.show(context, appState, target: 'influencer_upgrade');
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.appleGold,
@@ -540,8 +551,8 @@ class NotificationEngineView extends StatelessWidget {
               child: const Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text("Unblur Brand", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                  Text("~₹149~ ₹0 FREE", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF6B4500))),
+                  Text("Upgrade Tier", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  Text("Gold / Burgundy", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF6B4500))),
                 ],
               ),
             ),

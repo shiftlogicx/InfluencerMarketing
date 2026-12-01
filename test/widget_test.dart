@@ -4,6 +4,7 @@ import 'package:influncermarketing/services/app_state.dart';
 import 'package:influncermarketing/theme/app_theme.dart';
 import 'package:influncermarketing/views/auth_sso_dialog.dart';
 import 'package:influncermarketing/views/brand_onboarding_modal.dart';
+import 'package:influncermarketing/views/notification_engine_view.dart';
 
 void main() {
   testWidgets('AuthSsoDialog shows Google SSO for both Brand and Creator without OTP', (WidgetTester tester) async {
@@ -139,5 +140,45 @@ void main() {
 
     state.switchRole('brand');
     expect(state.isBrand, isTrue);
+  });
+
+  testWidgets('Creator lead visibility hides identity for free tier and reveals for gold/burgundy tier', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = AppState();
+    final freeCreator = state.activeInfluencer.copyWith(membershipTier: 'free');
+    state.completeCreatorOnboarding(freeCreator);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: NotificationEngineView(appState: state),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('IDENTITY BLURRED'), findsWidgets);
+    expect(find.text('Upgrade Tier'), findsWidgets);
+    expect(find.text('Gold / Burgundy'), findsWidgets);
+
+    final goldCreator = freeCreator.copyWith(membershipTier: 'gold');
+    state.completeCreatorOnboarding(goldCreator);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: NotificationEngineView(appState: state),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('IDENTITY UNBLURRED'), findsWidgets);
+    expect(find.text('Upgrade Tier'), findsNothing);
   });
 }

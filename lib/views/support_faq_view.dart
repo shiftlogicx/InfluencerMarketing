@@ -234,8 +234,8 @@ class _SupportFaqViewState extends State<SupportFaqView> {
     final List<Map<String, String>> faqs = isBrand
         ? [
             {
-              "q": "How does connecting with creators work on Influencer Pulse?",
-              "a": "Influencer Pulse is a zero-commission marketplace. Once you unblur a creator's contact coordinates, you reach out to them directly via Phone, WhatsApp, personal email, and Instagram. There are no middleman agency fees or escrow deductions."
+              "q": "How does connecting with creators work on influencer.io?",
+              "a": "influencer.io is a zero-commission marketplace. Once you unblur a creator's contact coordinates, you reach out to them directly via Phone, WhatsApp, personal email, and Instagram. There are no middleman agency fees or escrow deductions."
             },
             {
               "q": "Why are contact coordinates initially blurred on the discover feed?",
@@ -261,7 +261,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
         : [
             {
               "q": "What is the 'Gold Membership: FREE for early access' offer?",
-              "a": "As an early creator joining Influencer Pulse, you receive full Gold Tier privileges at no cost for 90 days. This unlocks full visibility into which brands look at your portfolio, including their company name and marketing manager email."
+              "a": "As an early creator joining influencer.io, you receive full Gold Tier privileges at no cost for 90 days. This unlocks full visibility into which brands look at your portfolio, including their company name and marketing manager contact."
             },
             {
               "q": "How do Brand View and Lead Alert notifications work?",
@@ -269,7 +269,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
             },
             {
               "q": "Do I have to pay any commission on deals I close with brands?",
-              "a": "None! You keep 100% of your earnings. Influencer Pulse never takes a percentage cut of your reel fee or campaign budget."
+              "a": "None! You keep 100% of your earnings. influencer.io never takes a percentage cut of your reel fee or campaign budget."
             },
             {
               "q": "Are my personal phone number and personal email visible to the public?",

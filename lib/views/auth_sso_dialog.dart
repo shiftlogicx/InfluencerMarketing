@@ -199,7 +199,7 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
 
             Text(
               widget.targetRole == null
-                  ? "Sign In to Influencer Pulse"
+                  ? "Sign In to influencer.io"
                   : (isBrand ? "Brand Sign In via Google SSO" : "Creator Sign In via Google SSO"),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
               textAlign: TextAlign.center,

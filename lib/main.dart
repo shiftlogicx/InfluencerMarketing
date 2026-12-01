@@ -35,7 +35,7 @@ class _CreatorPulseAppState extends State<CreatorPulseApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: "Influencer Pulse — Regional Influencer Marketplace",
+      title: "influencer.io — Regional Influencer Marketplace",
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       home: HomeShell(appState: _appState),

@@ -393,6 +393,71 @@ class SupabaseService {
     return [];
   }
 
+  // -------------------------------------------------------------
+  // REAL WHATSAPP NOTIFICATIONS: send-whatsapp Edge Function
+  // -------------------------------------------------------------
+  static Future<Map<String, dynamic>> sendWhatsAppWelcome({
+    required String recipientPhone,
+    required String recipientName,
+    required String role,
+    String businessName = "",
+    String influencerTier = "gold",
+  }) async {
+    return _invokeSendWhatsApp({
+      "event": "welcome",
+      "recipient_phone": recipientPhone,
+      "recipient_name": recipientName,
+      "role": role,
+      "business_name": businessName,
+      "influencer_tier": influencerTier,
+    });
+  }
+
+  static Future<Map<String, dynamic>> sendWhatsAppProfileViewAlert({
+    required String influencerPhone,
+    required String influencerTier,
+    required String brandName,
+    required String brandPerson,
+    required String brandPhone,
+    required String brandLocation,
+    required String brandCategory,
+  }) async {
+    return _invokeSendWhatsApp({
+      "event": "profile_view",
+      "recipient_phone": influencerPhone,
+      "influencer_tier": influencerTier.toLowerCase(),
+      "brand_name": brandName,
+      "brand_person": brandPerson,
+      "brand_phone": brandPhone,
+      "brand_location": brandLocation,
+      "brand_category": brandCategory,
+    });
+  }
+
+  static Future<Map<String, dynamic>> _invokeSendWhatsApp(
+      Map<String, dynamic> payload) async {
+    try {
+      final res = await http.post(
+        Uri.parse("$url/functions/v1/send-whatsapp"),
+        headers: _headers,
+        body: jsonEncode(payload),
+      );
+      final Map<String, dynamic> body =
+          res.body.isNotEmpty ? (jsonDecode(res.body) as Map<String, dynamic>) : {};
+      return {
+        "ok": res.statusCode == 200 && body["status"] == "sent",
+        "http_status": res.statusCode,
+        ...body,
+      };
+    } catch (e) {
+      return {
+        "ok": false,
+        "status": "network_error",
+        "message": e.toString(),
+      };
+    }
+  }
+
   static Influencer _mapJsonToInfluencer(Map<String, dynamic> json) {
     Map<String, String> social = {};
     if (json['social_links'] is Map) {
