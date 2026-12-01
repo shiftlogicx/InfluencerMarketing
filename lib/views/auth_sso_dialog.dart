@@ -314,12 +314,7 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Image.network(
-                            "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/480px-Google_%22G%22_logo.svg.png",
-                            width: 18,
-                            height: 18,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, size: 22, color: Colors.blue),
-                          ),
+                          const _GoogleGIcon(size: 18),
                           const SizedBox(width: 10),
                           Flexible(
                             child: Text(
@@ -350,4 +345,62 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
       ),
     );
   }
+}
+
+class _GoogleGIcon extends StatelessWidget {
+  final double size;
+
+  const _GoogleGIcon({this.size = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GoogleGPainter(),
+    );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final center = Offset(w / 2, h / 2);
+    final radius = w * 0.42;
+    final stroke = w * 0.18;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    // Red top arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.55, 1.85, false, paint);
+    // Yellow left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.35, 1.38, false, paint);
+    // Green bottom arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.72, 1.63, false, paint);
+    // Blue right arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.05, 0.82, false, paint);
+
+    // Blue crossbar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.square;
+    canvas.drawLine(
+      Offset(w * 0.52, h * 0.5),
+      Offset(w * 0.88, h * 0.5),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -1,23 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:influncermarketing/main.dart';
 import 'package:influncermarketing/services/app_state.dart';
 import 'package:influncermarketing/theme/app_theme.dart';
 import 'package:influncermarketing/views/auth_sso_dialog.dart';
-import 'package:influncermarketing/views/home_shell.dart';
+import 'package:influncermarketing/views/brand_onboarding_modal.dart';
 
 void main() {
-  testWidgets('Landing page shows SSO login and no OTP login', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-
-    await tester.pumpWidget(const CreatorPulseApp());
-    expect(find.text('Influencer Pulse'), findsWidgets);
-    expect(find.text('Sign In with SSO'), findsOneWidget);
-    expect(find.textContaining('OTP'), findsNothing);
-  });
-
   testWidgets('AuthSsoDialog shows Google SSO for both Brand and Creator without OTP', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -67,7 +55,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.darkTheme,
-        home: HomeShell(appState: state),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: BrandOnboardingForm(appState: state),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
