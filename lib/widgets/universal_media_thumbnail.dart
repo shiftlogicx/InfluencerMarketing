@@ -125,7 +125,7 @@ class UniversalMediaThumbnail extends StatelessWidget {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.play_arrow_rounded, color: Colors.white, size: 14),
+                  Icon(Icons.play_arrow, color: Colors.white, size: 15),
                   SizedBox(width: 4),
                   Text(
                     "PREVIEW",
@@ -141,9 +141,9 @@ class UniversalMediaThumbnail extends StatelessWidget {
             ),
           ),
 
-          // Bottom Media Title Snippet
+          // Bottom Media Title Snippet (leaves clean room below for carousel dots)
           Positioned(
-            bottom: 8,
+            bottom: 20,
             left: 10,
             right: 10,
             child: Text(

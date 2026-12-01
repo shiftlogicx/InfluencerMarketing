@@ -151,7 +151,7 @@ class _LandingPageViewState extends State<LandingPageView> {
       constraints: const BoxConstraints(maxWidth: 1280),
       padding: EdgeInsets.symmetric(horizontal: isWide ? 22 : 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xCC0D0A1E),
+        color: const Color(0xF20B0819),
         borderRadius: BorderRadius.circular(9999),
         border: Border.all(color: _neonGreen.withValues(alpha: 0.75), width: 1.1),
         boxShadow: [
@@ -477,7 +477,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.stars_rounded, size: 15, color: AppTheme.appleGold),
+                              Icon(Icons.stars, size: 15, color: AppTheme.appleGold),
                               SizedBox(width: 7),
                               Text(
                                 "I'm a Creator Joining Roster",
@@ -875,7 +875,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                   final isNarrow = constraints.maxWidth < 760;
                   final cards = [
                     _buildValueCard(
-                      icon: Icons.search_rounded,
+                      icon: Icons.search,
                       title: "Discover",
                       desc: "Filter hyper-local Food, Tech, Lifestyle & Fitness creators by city, reel budget, and audience reach.",
                     ),
@@ -885,7 +885,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                       desc: "Watch live Instagram Reels & YouTube Shorts inside profiles, inspect brand collabs & verified ratings.",
                     ),
                     _buildValueCard(
-                      icon: Icons.rocket_launch_outlined,
+                      icon: Icons.flash_on,
                       title: "Send Inquiry",
                       desc: "Unlock verified WhatsApp, mobile numbers & direct emails with zero middleman commissions.",
                     ),
@@ -1053,7 +1053,7 @@ class _LandingPageViewState extends State<LandingPageView> {
   Widget _buildFeaturesShowcaseSection(BuildContext context, bool isWide) {
     final tabs = [
       (
-        icon: Icons.travel_explore_rounded,
+        icon: Icons.explore,
         title: "Hyper-Local Geo Search",
         desc: "Search verified regional creators across Pune, Mumbai, Bengaluru & Delhi NCR by niche and budget.",
         kpi1: ("Avg Reel Rate", "₹1,800"),
@@ -1063,7 +1063,7 @@ class _LandingPageViewState extends State<LandingPageView> {
         items: ["Food & Artisanal Cafes", "Tech & Consumer Gadgets", "Fashion & Streetwear", "Health, Fitness & Lifestyle"],
       ),
       (
-        icon: Icons.play_circle_outline_rounded,
+        icon: Icons.play_circle_outline,
         title: "Omni-Channel Video & Reels",
         desc: "Preview embedded Instagram Reels, Posts & YouTube Shorts directly inside creator media kits.",
         kpi1: ("Media Kits", "Synced"),
@@ -1083,7 +1083,7 @@ class _LandingPageViewState extends State<LandingPageView> {
         items: ["Registered Business Name", "Verified Physical Address", "Owner / Account Manager Name", "Direct Verified Mobile Number"],
       ),
       (
-        icon: Icons.send_rounded,
+        icon: Icons.send,
         title: "Direct Inquiries & Lead Radar",
         desc: "Send direct inquiries at ₹0 promo. Creators see blurred location views & instant unblurred inquiries.",
         kpi1: ("Inquiry Fee", "₹0 FREE"),
@@ -1404,84 +1404,99 @@ class _LandingPageViewState extends State<LandingPageView> {
               ),
               const SizedBox(height: 32),
 
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: isWide ? 3 : 1,
-                  crossAxisSpacing: 18,
-                  mainAxisSpacing: 18,
-                  childAspectRatio: isWide ? 0.66 : 0.74,
-                ),
-                itemCount: sample.length,
-                itemBuilder: (ctx, idx) {
-                  final creator = sample[idx];
-                  return InkWell(
-                    onTap: () => InfluencerDetailModal.show(context, creator, widget.appState),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: _cardBlack,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ClipRRect(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                            child: CreatorMediaHeaderCarousel(
-                              influencer: creator,
-                              onCardTapped: () => InfluencerDetailModal.show(context, creator, widget.appState),
+              LayoutBuilder(
+                builder: (ctx, constraints) {
+                  final useRow = constraints.maxWidth >= 780;
+                  final cards = sample.map((creator) {
+                    return InkWell(
+                      onTap: () => InfluencerDetailModal.show(context, creator, widget.appState),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: _cardBlack,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                              child: CreatorMediaHeaderCarousel(
+                                influencer: creator,
+                                onCardTapped: () => InfluencerDetailModal.show(context, creator, widget.appState),
+                              ),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        creator.name,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          creator.name,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      "₹${creator.pricePerReel.toInt()} / reel",
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _neonGreen),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  "${creator.category} • ${creator.city}",
-                                  style: const TextStyle(fontSize: 12, color: _lavender),
-                                ),
-                                const SizedBox(height: 14),
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 38,
-                                  child: OutlinedButton(
-                                    onPressed: () => InfluencerDetailModal.show(context, creator, widget.appState),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      side: BorderSide(color: _neonGreen.withValues(alpha: 0.65)),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9999)),
-                                    ),
-                                    child: const Text("View Profile", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        "₹${creator.pricePerReel.toInt()} / reel",
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _neonGreen),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    "${creator.category} • ${creator.city}",
+                                    style: const TextStyle(fontSize: 12, color: _lavender),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 38,
+                                    child: OutlinedButton(
+                                      onPressed: () => InfluencerDetailModal.show(context, creator, widget.appState),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Colors.white,
+                                        side: BorderSide(color: _neonGreen.withValues(alpha: 0.65)),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9999)),
+                                      ),
+                                      child: const Text("View Profile", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    );
+                  }).toList();
+
+                  if (useRow && cards.length == 3) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: cards[0]),
+                        const SizedBox(width: 18),
+                        Expanded(child: cards[1]),
+                        const SizedBox(width: 18),
+                        Expanded(child: cards[2]),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (int i = 0; i < cards.length; i++) ...[
+                        cards[i],
+                        if (i < cards.length - 1) const SizedBox(height: 18),
+                      ],
+                    ],
                   );
                 },
               ),
@@ -1569,7 +1584,7 @@ class _LandingPageViewState extends State<LandingPageView> {
       ("Regional Creator Access", "100% Verified Local", "Limited", "Manual Search"),
       ("Agency Commission", "0% Markup", "30–50% Fee", "15–25% Fee"),
       ("Direct Phone & WhatsApp", "check", "dash", "dash"),
-      ("Send Brand Inquiry Cost", "₹0 (Promo ~₹49~)", "High Retainers", "Paid Credits"),
+      ("Send Brand Inquiry Cost", "promo49", "High Retainers", "Paid Credits"),
       ("Real-Time Lead Alerts", "check", "dash", "dash"),
       ("Creator Early Access", "FREE Gold Tier", "Paid Commission", "Locked"),
     ];
@@ -1602,8 +1617,8 @@ class _LandingPageViewState extends State<LandingPageView> {
 
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: isWide ? 900 : 700),
+                child: SizedBox(
+                  width: isWide ? 936 : 740,
                   child: Container(
                     decoration: BoxDecoration(
                       color: _obsidian,
@@ -1614,7 +1629,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                       children: [
                         // Header Row
                         Container(
-                          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
                           decoration: BoxDecoration(
                             border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
                           ),
@@ -1648,7 +1663,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                         // Rows
                         for (int i = 0; i < rows.length; i++)
                           Container(
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
                             decoration: BoxDecoration(
                               border: i < rows.length - 1
                                   ? Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08)))
@@ -1701,6 +1716,22 @@ class _LandingPageViewState extends State<LandingPageView> {
     }
     if (value == "dash") {
       return const Text("—", style: TextStyle(fontSize: 16, color: Colors.white38));
+    }
+    if (value == "promo49") {
+      return RichText(
+        textAlign: TextAlign.center,
+        text: const TextSpan(
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _neonGreen),
+          children: [
+            TextSpan(text: "₹0 FREE (Promo "),
+            TextSpan(
+              text: "₹49",
+              style: TextStyle(decoration: TextDecoration.lineThrough, color: Colors.white54, fontWeight: FontWeight.w500),
+            ),
+            TextSpan(text: ")"),
+          ],
+        ),
+      );
     }
     return Text(
       value,
@@ -1872,10 +1903,24 @@ class _LandingPageViewState extends State<LandingPageView> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                "Brand Pass (~₹49~ ₹0 Early Access) • Creator Gold (~₹149~ FREE 90 Days)",
+              RichText(
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.5, color: _neonGreen, fontWeight: FontWeight.w600),
+                text: const TextSpan(
+                  style: TextStyle(fontSize: 13.5, color: _neonGreen, fontWeight: FontWeight.w600),
+                  children: [
+                    TextSpan(text: "Brand Pass ("),
+                    TextSpan(
+                      text: "₹49",
+                      style: TextStyle(decoration: TextDecoration.lineThrough, color: Colors.white54),
+                    ),
+                    TextSpan(text: " ₹0 Early Access)  •  Creator Gold ("),
+                    TextSpan(
+                      text: "₹149",
+                      style: TextStyle(decoration: TextDecoration.lineThrough, color: Colors.white54),
+                    ),
+                    TextSpan(text: " FREE 90 Days)"),
+                  ],
+                ),
               ),
               const SizedBox(height: 28),
               Wrap(
