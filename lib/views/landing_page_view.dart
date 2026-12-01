@@ -115,8 +115,8 @@ class LandingPageView extends StatelessWidget {
                 onPressed: () {
                   AuthSsoDialog.show(context, appState);
                 },
-                icon: const Icon(Icons.phone_iphone, size: 16),
-                label: const Text("Mobile OTP Login", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                icon: const Icon(Icons.login_rounded, size: 16),
+                label: const Text("Sign In with SSO", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.appleBlue,
                   foregroundColor: Colors.white,
@@ -416,7 +416,14 @@ class LandingPageView extends StatelessWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(creator.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                                Expanded(
+                                  child: Text(
+                                    creator.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
                                 Text("₹${creator.pricePerReel.toInt()} / reel", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.appleGold)),
                               ],
                             ),
@@ -505,11 +512,13 @@ class LandingPageView extends StatelessWidget {
                         children: [
                           const Text("Creator Early Access Gold", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
                           const SizedBox(height: 8),
-                          Row(
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
                             children: [
                               Text("₹149", style: TextStyle(fontSize: 18, color: AppTheme.textTertiary, decoration: TextDecoration.lineThrough)),
-                              const SizedBox(width: 8),
-                              const Text("FREE (90 Days)", style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppTheme.appleGold)),
+                              const Text("FREE (90 Days)", style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.appleGold)),
                             ],
                           ),
                           const SizedBox(height: 12),

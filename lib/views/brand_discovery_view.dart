@@ -326,6 +326,7 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                 flex: 1,
                 child: DropdownButtonFormField<String>(
                   value: state.selectedCity,
+                  isExpanded: true,
                   dropdownColor: AppTheme.surfaceElevated,
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.location_city, size: 18),

@@ -3,6 +3,7 @@ import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pulse_logo.dart';
 import 'brand_discovery_view.dart';
+import 'brand_onboarding_modal.dart';
 import 'influencer_detail_modal.dart';
 import 'influencer_onboarding_wizard.dart';
 import 'landing_page_view.dart';
@@ -42,7 +43,7 @@ class _HomeShellState extends State<HomeShell> {
 
     final isBrand = state.isBrand;
     final isSubscribed = state.brandUser.isSubscribed;
-    final isWide = MediaQuery.of(context).size.width > 920;
+    final isWide = MediaQuery.of(context).size.width > 1080;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -263,17 +264,20 @@ class _HomeShellState extends State<HomeShell> {
           // Center Navigation Tabs
           if (isWide)
             Expanded(
-              child: Row(
-                children: isBrand
-                    ? [
-                        _buildNavTabItem("Discover Feed", 0, Icons.explore_outlined),
-                        _buildNavTabItem("Unlocked Contacts", 1, Icons.contact_phone_outlined),
-                        _buildNavTabItem("Support & FAQs", 2, Icons.help_outline),
-                      ]
-                    : [
-                        _buildNavTabItem("Leads Dashboard", 0, Icons.dashboard_outlined),
-                        _buildNavTabItem("Support & FAQs", 1, Icons.help_outline),
-                      ],
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: isBrand
+                      ? [
+                          _buildNavTabItem("Discover Feed", 0, Icons.explore_outlined),
+                          _buildNavTabItem("Unlocked Contacts", 1, Icons.contact_phone_outlined),
+                          _buildNavTabItem("Support & FAQs", 2, Icons.help_outline),
+                        ]
+                      : [
+                          _buildNavTabItem("Leads Dashboard", 0, Icons.dashboard_outlined),
+                          _buildNavTabItem("Support & FAQs", 1, Icons.help_outline),
+                        ],
+                ),
               ),
             )
           else
@@ -413,9 +417,13 @@ class _HomeShellState extends State<HomeShell> {
                         ),
                       if (isWide && state.userEmail.isNotEmpty) ...[
                         const SizedBox(width: 8),
-                        Text(
-                          state.userEmail,
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 140),
+                          child: Text(
+                            state.userEmail,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
+                          ),
                         ),
                       ],
                       const SizedBox(width: 6),
@@ -526,245 +534,12 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  // Inline Brand Onboarding View for first-time brand log-ins
+  // Inline Brand Onboarding View for first-time brand SSO log-ins
   Widget _buildBrandOnboardingView(AppState state) {
-    final companyController = TextEditingController(text: state.brandUser.companyName != "Brand Enterprise" ? state.brandUser.companyName : "");
-    final contactController = TextEditingController(text: state.userName != "Brand Partner" ? state.userName : "");
-    final verifiedPhone = state.userPhone.isNotEmpty ? state.userPhone : (state.brandUser.phone.isNotEmpty ? state.brandUser.phone : "+91 98220 81132");
-    final areaController = TextEditingController(text: state.brandArea.isNotEmpty ? state.brandArea : "Koregaon Park");
-    String industry = "Food & Beverage / Hospitality";
-    String city = state.selectedCity;
-
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 580),
-          padding: const EdgeInsets.all(36),
-          decoration: BoxDecoration(
-            color: const Color(0xFF13131A),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppTheme.appleBlue.withValues(alpha: 0.4), width: 1.5),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black87,
-                blurRadius: 40,
-                spreadRadius: 8,
-              )
-            ],
-          ),
-          child: StatefulBuilder(
-            builder: (ctx, setInternal) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const PulseLogoMark(size: 40, isBrand: true),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Welcome! Setup Your Brand Profile",
-                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
-                            ),
-                            Text(
-                              "Verified Mobile: $verifiedPhone. Complete business setup to access regional creators.",
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF8E8E93)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  const Divider(color: AppTheme.borderSubtle),
-                  const SizedBox(height: 20),
-
-                  // GPS Location Preview
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1B1B26),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.appleBlue.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.my_location, color: AppTheme.appleBlue, size: 16),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            "Location Detected: ${state.detectedCity}, Maharashtra • Geolocation Enabled",
-                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  TextField(
-                    controller: companyController,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: "Brand / Enterprise Business Name",
-                      hintText: "e.g. Blue Tokai Coffee Roasters",
-                      prefixIcon: Icon(Icons.business_outlined, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  TextField(
-                    controller: areaController,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: "Business Area / Neighborhood",
-                      hintText: "e.g. Koregaon Park, Baner, Bandra West",
-                      prefixIcon: Icon(Icons.place_outlined, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  TextField(
-                    controller: contactController,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: "Campaign Manager / Contact Person",
-                      hintText: "e.g. Vikram Sharma",
-                      prefixIcon: Icon(Icons.person_outline, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Verified Mobile Field
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1B1B26),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.borderSubtle),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.phone_android, size: 18, color: AppTheme.appleBlue),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text("Official Contact / WhatsApp Phone", style: TextStyle(fontSize: 10, color: Color(0xFF8E8E93))),
-                              const SizedBox(height: 2),
-                              Text(verifiedPhone, style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppTheme.appleGreen.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.check_circle, size: 12, color: AppTheme.appleGreen),
-                              SizedBox(width: 4),
-                              Text("OTP Verified", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.appleGreen)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  DropdownButtonFormField<String>(
-                    value: industry,
-                    dropdownColor: const Color(0xFF1D1D28),
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: "Brand Industry",
-                      prefixIcon: Icon(Icons.category_outlined, size: 18),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: "Food & Beverage / Hospitality", child: Text("Food & Beverage / Hospitality")),
-                      DropdownMenuItem(value: "Fashion, Apparel & Lifestyle", child: Text("Fashion, Apparel & Lifestyle")),
-                      DropdownMenuItem(value: "Tech, Gadgets & Electronics", child: Text("Tech, Gadgets & Electronics")),
-                      DropdownMenuItem(value: "Health, Fitness & Nutrition", child: Text("Health, Fitness & Nutrition")),
-                      DropdownMenuItem(value: "Marketing / Creative Agency", child: Text("Marketing / Creative Agency")),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setInternal(() => industry = v);
-                    },
-                  ),
-                  const SizedBox(height: 14),
-
-                  DropdownButtonFormField<String>(
-                    value: city,
-                    dropdownColor: const Color(0xFF1D1D28),
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: "Primary Campaign City",
-                      prefixIcon: Icon(Icons.location_city, size: 18),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: "Pune", child: Text("Pune, Maharashtra")),
-                      DropdownMenuItem(value: "Mumbai", child: Text("Mumbai, Maharashtra")),
-                      DropdownMenuItem(value: "Bengaluru", child: Text("Bengaluru, Karnataka")),
-                      DropdownMenuItem(value: "Delhi NCR", child: Text("Delhi NCR")),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setInternal(() => city = v);
-                    },
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        final comp = companyController.text.trim().isNotEmpty
-                            ? companyController.text.trim()
-                            : "Enterprise Brand";
-                        final contact = contactController.text.trim().isNotEmpty
-                            ? contactController.text.trim()
-                            : "Brand Partner";
-                        final area = areaController.text.trim().isNotEmpty
-                            ? areaController.text.trim()
-                            : "Koregaon Park";
-
-                        state.completeBrandOnboarding(
-                          companyName: comp,
-                          contactPerson: contact,
-                          phone: verifiedPhone,
-                          industry: industry,
-                          city: city,
-                          area: area,
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.appleBlue,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        "Complete Onboarding & View Regional Feed",
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+        child: BrandOnboardingForm(appState: state),
       ),
     );
   }

@@ -41,9 +41,10 @@ class AppState extends ChangeNotifier {
   String _userPhotoUrl = "";
   String get userPhotoUrl => _userPhotoUrl;
 
-  // Onboarding state: whether user has finished first-time role setup
-  bool _isOnboarded = true;
-  bool get isOnboarded => _isOnboarded;
+  // Onboarding state: tracked independently per persona
+  bool _isBrandOnboarded = true;
+  bool _isCreatorOnboarded = true;
+  bool get isOnboarded => isBrand ? _isBrandOnboarded : _isCreatorOnboarded;
 
   // Real Geolocation coordinates
   double _latitude = 18.5204;
@@ -63,12 +64,14 @@ class AppState extends ChangeNotifier {
   bool get isCreator => _currentRole == 'influencer';
 
   // Active Brand User
-  BrandUser _brandUser = BrandUser(
-    id: "b1000000-0000-0000-0000-000000000001",
+  BrandUser _brandUser = const BrandUser(
+    id: "",
     email: "",
     name: "Brand Partner",
-    companyName: "Brand Enterprise",
+    companyName: "",
+    address: "",
     city: "Pune",
+    phone: "",
     subscriptionStatus: false,
     subscriptionExpiry: null,
   );
@@ -246,23 +249,33 @@ class AppState extends ChangeNotifier {
       }
     }
 
-    if (isBrand) {
-      SupabaseService.upsertBrand(_brandUser, lat: lat, lng: lng);
-    } else {
-      SupabaseService.saveInfluencer(_activeInfluencer, lat: lat, lng: lng);
+    if (_isAuthenticated && _userEmail.isNotEmpty && _userEmail != 'guest@gmail.com') {
+      if (isBrand) {
+        SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail, lat: lat, lng: lng);
+      } else {
+        SupabaseService.saveInfluencer(_activeInfluencer, lat: lat, lng: lng);
+      }
     }
 
     _statusBanner = "Detected Location: Lat ${lat.toStringAsFixed(4)}°, Long ${lng.toStringAsFixed(4)}° ($detectedCity)";
     notifyListeners();
   }
 
-  // Sign In / Authentication
+  // Sign In / Authentication via Google SSO
   void signInWithGoogle({
     required String email,
     required String name,
     required String role,
     String photoUrl = "",
     bool isOnboarded = false,
+    String? brandId,
+    String? companyName,
+    String? contactPerson,
+    String? phone,
+    String? address,
+    String? city,
+    String? industry,
+    Influencer? existingInfluencer,
   }) {
     _isAuthenticated = true;
     _isInApp = true;
@@ -270,99 +283,88 @@ class AppState extends ChangeNotifier {
     _userName = name.isNotEmpty ? name : _userEmail.split('@')[0];
     _userPhotoUrl = photoUrl;
     _currentRole = role;
-    _isOnboarded = isOnboarded;
 
-    if (role == 'brand') {
-      _brandUser = _brandUser.copyWith(
-        email: _userEmail,
-        name: _userName,
-      );
-      SupabaseService.upsertBrand(_brandUser, isOnboarded: isOnboarded);
-    } else {
-      _activeInfluencer = _activeInfluencer.copyWith(
-        emailWork: _userEmail,
-        name: _userName,
-      );
-      SupabaseService.saveInfluencer(_activeInfluencer, isOnboarded: isOnboarded);
-    }
-
-    _statusBanner = "Authenticated as $_userName ($_userEmail)";
-    notifyListeners();
-  }
-
-  void signInWithPhoneOtp({
-    required String phone,
-    required String role,
-    bool isOnboarded = false,
-    String? companyName,
-    String? area,
-    String? city,
-    String? contactPerson,
-    String? industry,
-  }) {
-    _isAuthenticated = true;
-    _isInApp = true;
-    _userPhone = phone;
-    _userEmail = "${phone.replaceAll('+', '').replaceAll(' ', '')}@phone.pulse.in";
-    _userName = contactPerson ?? (role == 'brand' ? (companyName ?? "Brand Partner") : "Creator");
-    _currentRole = role;
-    _isOnboarded = isOnboarded;
-
-    if (area != null && area.isNotEmpty) {
-      _brandArea = area;
-    }
     if (city != null && city.isNotEmpty) {
       _selectedCity = city;
     }
+    if (address != null && address.isNotEmpty) {
+      _brandArea = address;
+    }
+    if (phone != null && phone.isNotEmpty) {
+      _userPhone = phone;
+    }
 
     if (role == 'brand') {
+      _isBrandOnboarded = isOnboarded;
       _brandUser = _brandUser.copyWith(
-        phone: phone,
-        companyName: companyName ?? _brandUser.companyName,
-        name: contactPerson ?? _userName,
-        city: city ?? _selectedCity,
-        area: _brandArea,
+        id: brandId ?? "",
         email: _userEmail,
+        contactEmail: _userEmail,
+        name: (contactPerson != null && contactPerson.isNotEmpty) ? contactPerson : _userName,
+        companyName: companyName ?? "",
+        address: address ?? "",
+        area: address ?? "",
+        city: city ?? _selectedCity,
+        phone: phone ?? "",
+        industry: industry ?? "Food & Beverage / Hospitality",
       );
-      SupabaseService.upsertBrand(_brandUser, phone: phone, isOnboarded: isOnboarded);
+      SupabaseService.upsertBrand(
+        _brandUser,
+        authEmail: _userEmail,
+        isOnboarded: isOnboarded,
+      );
     } else {
-      _activeInfluencer = _activeInfluencer.copyWith(
-        contactPrimary: phone,
-        name: _userName,
-      );
+      _isCreatorOnboarded = isOnboarded;
+      if (existingInfluencer != null) {
+        _activeInfluencer = existingInfluencer;
+      } else {
+        _activeInfluencer = _activeInfluencer.copyWith(
+          emailWork: _userEmail,
+          name: _userName,
+        );
+      }
       SupabaseService.saveInfluencer(_activeInfluencer, isOnboarded: isOnboarded);
     }
 
-    _statusBanner = "Verified mobile number ($phone) via OTP";
+    _statusBanner = "Signed in via Google SSO as $_userName ($_userEmail)";
     notifyListeners();
   }
 
   void completeBrandOnboarding({
     required String companyName,
+    required String address,
     required String contactPerson,
     required String phone,
+    String contactEmail = "",
     required String industry,
     required String city,
-    String area = "Koregaon Park",
   }) {
-    _isOnboarded = true;
+    _isBrandOnboarded = true;
     _selectedCity = city;
-    _brandArea = area.isNotEmpty ? area : "Koregaon Park";
-    _userPhone = phone;
-    _userName = contactPerson;
+    _brandArea = address.trim();
+    _userPhone = phone.trim();
+    _userName = contactPerson.trim();
+
+    final effectiveContactEmail = contactEmail.trim();
 
     _brandUser = _brandUser.copyWith(
-      companyName: companyName,
-      name: contactPerson,
+      companyName: companyName.trim(),
+      address: address.trim(),
+      area: address.trim(),
+      name: contactPerson.trim(),
+      phone: phone.trim(),
+      contactEmail: effectiveContactEmail,
+      email: effectiveContactEmail.isNotEmpty ? effectiveContactEmail : _userEmail,
       city: city,
-      area: _brandArea,
-      phone: phone,
+      industry: industry,
     );
 
     SupabaseService.upsertBrand(
       _brandUser,
-      contactPerson: contactPerson,
-      phone: phone,
+      authEmail: _userEmail,
+      contactPerson: contactPerson.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
       industry: industry,
       isOnboarded: true,
       lat: _latitude,
@@ -375,7 +377,7 @@ class AppState extends ChangeNotifier {
   }
 
   void completeCreatorOnboarding(Influencer updated) {
-    _isOnboarded = true;
+    _isCreatorOnboarded = true;
     _activeInfluencer = updated;
     final idx = _influencers.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
@@ -396,6 +398,8 @@ class AppState extends ChangeNotifier {
       _userEmail = "guest@gmail.com";
       _userName = "Guest User";
       _isAuthenticated = true;
+      _isBrandOnboarded = true;
+      _isCreatorOnboarded = true;
     }
     _currentRole = role;
     _isInApp = true;
@@ -418,7 +422,22 @@ class AppState extends ChangeNotifier {
     _isInApp = false;
     _userEmail = "";
     _userName = "";
+    _userPhone = "";
     _userPhotoUrl = "";
+    _brandArea = "Koregaon Park";
+    _isBrandOnboarded = true;
+    _isCreatorOnboarded = true;
+    _brandUser = const BrandUser(
+      id: "",
+      email: "",
+      name: "Brand Partner",
+      companyName: "",
+      address: "",
+      city: "Pune",
+      phone: "",
+      subscriptionStatus: false,
+      subscriptionExpiry: null,
+    );
     _statusBanner = "Signed out successfully.";
     notifyListeners();
   }
@@ -444,7 +463,7 @@ class AppState extends ChangeNotifier {
         email: _userEmail,
         companyName: companyName ?? _brandUser.companyName,
       );
-      SupabaseService.upsertBrand(_brandUser);
+      SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail);
     } else {
       _activeInfluencer = _activeInfluencer.copyWith(
         name: _userName,
@@ -576,7 +595,9 @@ class AppState extends ChangeNotifier {
       subscriptionStatus: true,
       subscriptionExpiry: DateTime.now().add(const Duration(days: 30)),
     );
-    SupabaseService.upsertBrand(_brandUser, isOnboarded: true);
+    if (_isAuthenticated && _userEmail.isNotEmpty && _userEmail != 'guest@gmail.com') {
+      SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail, isOnboarded: _isBrandOnboarded);
+    }
 
     final inf = _influencers.firstWhere((e) => e.id == influencerId, orElse: () => _activeInfluencer);
     final area = _brandUser.area.isNotEmpty ? _brandUser.area : _brandArea;
@@ -623,7 +644,9 @@ class AppState extends ChangeNotifier {
       subscriptionStatus: true,
       subscriptionExpiry: DateTime.now().add(const Duration(days: 30)),
     );
-    SupabaseService.upsertBrand(_brandUser);
+    if (_isAuthenticated && _userEmail.isNotEmpty && _userEmail != 'guest@gmail.com') {
+      SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail);
+    }
     _statusBanner = "Brand Pass Active: Direct coordinates unblurred across India.";
     notifyListeners();
   }

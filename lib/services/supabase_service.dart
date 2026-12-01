@@ -249,11 +249,12 @@ class SupabaseService {
   // -------------------------------------------------------------
   // BRANDS: users_brand table
   // -------------------------------------------------------------
-  static Future<Map<String, dynamic>?> fetchBrandByPhone(String phone) async {
+  static Future<Map<String, dynamic>?> fetchBrandByEmail(String email) async {
     try {
-      final clean = phone.replaceAll(' ', '').replaceAll('-', '');
+      final clean = email.toLowerCase().trim();
+      if (clean.isEmpty) return null;
       final res = await http.get(
-        Uri.parse("$url/rest/v1/users_brand?phone=eq.${Uri.encodeComponent(clean)}&limit=1"),
+        Uri.parse("$url/rest/v1/users_brand?email=eq.${Uri.encodeComponent(clean)}&limit=1"),
         headers: _headers,
       );
       if (res.statusCode == 200) {
@@ -264,16 +265,17 @@ class SupabaseService {
     return null;
   }
 
-  static Future<Map<String, dynamic>?> fetchInfluencerByPhone(String phone) async {
+  static Future<Influencer?> fetchInfluencerByEmail(String email) async {
     try {
-      final clean = phone.replaceAll(' ', '').replaceAll('-', '');
+      final clean = email.toLowerCase().trim();
+      if (clean.isEmpty) return null;
       final res = await http.get(
-        Uri.parse("$url/rest/v1/users_influencer?contact_primary=eq.${Uri.encodeComponent(clean)}&limit=1"),
+        Uri.parse("$url/rest/v1/users_influencer?email_work=eq.${Uri.encodeComponent(clean)}&limit=1"),
         headers: _headers,
       );
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(res.body);
-        if (data.isNotEmpty) return data[0] as Map<String, dynamic>;
+        if (data.isNotEmpty) return _mapJsonToInfluencer(data[0] as Map<String, dynamic>);
       }
     } catch (_) {}
     return null;
@@ -281,35 +283,50 @@ class SupabaseService {
 
   static Future<bool> upsertBrand(
     BrandUser brand, {
+    String? authEmail,
     double? lat,
     double? lng,
     String? contactPerson,
     String? phone,
+    String? address,
     String? industry,
     bool? isOnboarded,
   }) async {
     try {
+      final lookupEmail = (authEmail != null && authEmail.trim().isNotEmpty)
+          ? authEmail.toLowerCase().trim()
+          : (brand.email.trim().isNotEmpty ? brand.email.toLowerCase().trim() : "guest@pulse.in");
+      final effectiveAddress = (address != null && address.trim().isNotEmpty)
+          ? address.trim()
+          : brand.address.trim();
+      final locationValue = effectiveAddress.isNotEmpty
+          ? "$effectiveAddress • ${brand.city}"
+          : brand.city;
+
       final payload = {
-        "id": brand.id.length >= 36 ? brand.id : "b1000000-0000-0000-0000-000000000001",
-        "email": brand.email,
+        if (brand.id.length >= 36 && brand.id != "b1000000-0000-0000-0000-000000000001")
+          "id": brand.id,
+        "email": lookupEmail,
         "company_name": brand.companyName,
-        "city": brand.city,
+        "city": locationValue,
         "subscription_status": brand.subscriptionStatus,
         "subscription_expiry": brand.subscriptionExpiry?.toIso8601String(),
         if (lat != null) "latitude": lat,
         if (lng != null) "longitude": lng,
-        if (contactPerson != null) "contact_person": contactPerson,
+        if (contactPerson != null || brand.name.isNotEmpty)
+          "contact_person": contactPerson ?? brand.name,
         if (phone != null || brand.phone.isNotEmpty) "phone": phone ?? brand.phone,
-        if (industry != null) "industry": industry,
+        if (industry != null || brand.industry.isNotEmpty)
+          "industry": industry ?? brand.industry,
         if (isOnboarded != null) "is_onboarded": isOnboarded,
         "updated_at": DateTime.now().toIso8601String(),
       };
 
       final res = await http.post(
-        Uri.parse("$url/rest/v1/users_brand"),
+        Uri.parse("$url/rest/v1/users_brand?on_conflict=email"),
         headers: {
           ..._headers,
-          "Prefer": "resolution=merge-duplicates",
+          "Prefer": "resolution=merge-duplicates,return=representation",
         },
         body: jsonEncode(payload),
       );
