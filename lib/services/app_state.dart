@@ -415,7 +415,12 @@ class AppState extends ChangeNotifier {
         recipientName: updated.name,
         role: 'influencer',
         influencerTier: updated.membershipTier,
-      );
+      ).then((waRes) {
+        if (waRes['ok'] == true) {
+          _statusBanner = "Creator profile published! Welcome WhatsApp sent to ${updated.contactPrimary.trim()}.";
+          notifyListeners();
+        }
+      });
     }
   }
 
