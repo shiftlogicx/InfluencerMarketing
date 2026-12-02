@@ -150,6 +150,20 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
   }
 
   void _saveAndPublishProfile() async {
+    final phoneDigits = _phonePrimaryController.text.replaceAll(RegExp(r'\D'), '');
+    if (phoneDigits.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppTheme.appleOrange,
+          content: Text(
+            "Please enter a valid 10-digit Primary Phone / WhatsApp number to receive welcome & brand view alerts.",
+            style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      return;
+    }
+
     final name = _nameController.text.trim().isEmpty ? "Verified Creator" : _nameController.text.trim();
     final price = double.tryParse(_priceController.text) ?? 2200.0;
     final age = int.tryParse(_ageController.text) ?? 24;

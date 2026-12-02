@@ -109,6 +109,101 @@ async function sendViaTwilio(
   };
 }
 
+async function sendViaMeta(
+  accessToken: string,
+  phoneNumberId: string,
+  toE164: string,
+  bodyText: string,
+  payload: WhatsAppPayload
+) {
+  const endpoint = `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`;
+  const metaTo = toE164.replace(/\D/g, "");
+
+  const postMeta = async (requestBody: Record<string, unknown>) => {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(requestBody),
+    });
+    const text = await res.text();
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = { raw: text };
+    }
+    return { ok: res.ok, status: res.status, data: parsed, text };
+  };
+
+  // Primary attempt: real WhatsApp text message (works inside 24h customer-care window or active test sessions)
+  const textAttempt = await postMeta({
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: metaTo,
+    type: "text",
+    text: {
+      preview_url: false,
+      body: bodyText,
+    },
+  });
+
+  if (textAttempt.ok) {
+    const messages = Array.isArray(textAttempt.data.messages)
+      ? (textAttempt.data.messages as Array<Record<string, unknown>>)
+      : [];
+    return {
+      provider: "meta_whatsapp_cloud",
+      message_id: messages[0]?.id ?? null,
+      delivery_mode: "text",
+      raw_status: textAttempt.status,
+    };
+  }
+
+  // Extract Meta error code (131047 = outside 24h customer service window; requires template message)
+  const metaError = (textAttempt.data.error ?? {}) as Record<string, unknown>;
+  const errorCode = Number(metaError.code ?? 0);
+
+  if (errorCode === 131047) {
+    const isWelcome = payload.event === "welcome";
+    const configuredTemplate = isWelcome
+      ? Deno.env.get("WHATSAPP_WELCOME_TEMPLATE")
+      : Deno.env.get("WHATSAPP_VIEW_TEMPLATE");
+    const templateName = (configuredTemplate ?? "").trim() || "hello_world";
+    const templateLang = (Deno.env.get("WHATSAPP_TEMPLATE_LANG") ?? "").trim() || "en_US";
+
+    const templateAttempt = await postMeta({
+      messaging_product: "whatsapp",
+      to: metaTo,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: templateLang },
+      },
+    });
+
+    if (templateAttempt.ok) {
+      const messages = Array.isArray(templateAttempt.data.messages)
+        ? (templateAttempt.data.messages as Array<Record<string, unknown>>)
+        : [];
+      return {
+        provider: "meta_whatsapp_cloud",
+        message_id: messages[0]?.id ?? null,
+        delivery_mode: `template:${templateName}`,
+        raw_status: templateAttempt.status,
+      };
+    }
+
+    throw new Error(
+      `Meta WhatsApp Cloud API error (${templateAttempt.status}): ${templateAttempt.text}`
+    );
+  }
+
+  throw new Error(`Meta WhatsApp Cloud API error (${textAttempt.status}): ${textAttempt.text}`);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -130,38 +225,62 @@ Deno.serve(async (req: Request) => {
 
     const messageText = buildMessageBody(payload);
 
-    const twilioSid = Deno.env.get("TWILIO_ACCOUNT_SID") ?? "";
-    const twilioToken = Deno.env.get("TWILIO_AUTH_TOKEN") ?? "";
-    const twilioFrom = Deno.env.get("TWILIO_WHATSAPP_FROM") ?? "";
+    // Primary: Meta WhatsApp Business Cloud API
+    const metaAccessToken = (Deno.env.get("WHATSAPP_ACCESS_TOKEN") ?? "").trim();
+    const metaPhoneNumberId = (Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") ?? "").trim();
 
-    if (!twilioSid || !twilioToken || !twilioFrom) {
-      const missing = [
-        !twilioSid ? "TWILIO_ACCOUNT_SID" : null,
-        !twilioToken ? "TWILIO_AUTH_TOKEN" : null,
-        !twilioFrom ? "TWILIO_WHATSAPP_FROM" : null,
-      ].filter(Boolean);
-
+    if (metaAccessToken && metaPhoneNumberId) {
+      const result = await sendViaMeta(
+        metaAccessToken,
+        metaPhoneNumberId,
+        toE164,
+        messageText,
+        payload
+      );
       return new Response(
         JSON.stringify({
-          status: "not_configured",
-          message: `Missing Twilio Edge Function secrets: ${missing.join(", ")}`,
-          missing_secrets: missing,
-          prepared_recipient: toE164,
-          prepared_message: messageText,
+          status: "sent",
+          recipient: toE164,
+          event: payload.event,
+          ...result,
         }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 503 }
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
       );
     }
 
-    const result = await sendViaTwilio(twilioSid, twilioToken, twilioFrom, toE164, messageText);
+    // Optional fallback: Twilio WhatsApp API if Twilio secrets were previously configured
+    const twilioSid = (Deno.env.get("TWILIO_ACCOUNT_SID") ?? "").trim();
+    const twilioToken = (Deno.env.get("TWILIO_AUTH_TOKEN") ?? "").trim();
+    const twilioFrom = (Deno.env.get("TWILIO_WHATSAPP_FROM") ?? "").trim();
+
+    if (twilioSid && twilioToken && twilioFrom) {
+      const result = await sendViaTwilio(twilioSid, twilioToken, twilioFrom, toE164, messageText);
+      return new Response(
+        JSON.stringify({
+          status: "sent",
+          recipient: toE164,
+          event: payload.event,
+          ...result,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
+      );
+    }
+
+    const missingMeta = [
+      !metaAccessToken ? "WHATSAPP_ACCESS_TOKEN" : null,
+      !metaPhoneNumberId ? "WHATSAPP_PHONE_NUMBER_ID" : null,
+    ].filter(Boolean);
+
     return new Response(
       JSON.stringify({
-        status: "sent",
-        recipient: toE164,
-        event: payload.event,
-        ...result,
+        status: "not_configured",
+        provider: "meta_whatsapp_cloud",
+        message: `Missing Meta WhatsApp Cloud API secrets: ${missingMeta.join(", ")}`,
+        missing_secrets: missingMeta,
+        prepared_recipient: toE164,
+        prepared_message: messageText,
       }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
+      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 503 }
     );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to send WhatsApp message.";

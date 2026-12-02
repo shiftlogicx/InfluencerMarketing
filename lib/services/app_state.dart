@@ -577,6 +577,8 @@ class AppState extends ChangeNotifier {
 
     SupabaseService.recordProfileView(newView);
     if (clicked.contactPrimary.trim().isNotEmpty) {
+      final tier = clicked.membershipTier.toLowerCase();
+      final isPremiumTier = tier == 'gold' || tier == 'burgundy';
       SupabaseService.sendWhatsAppProfileViewAlert(
         influencerPhone: clicked.contactPrimary.trim(),
         influencerTier: clicked.membershipTier,
@@ -585,7 +587,14 @@ class AppState extends ChangeNotifier {
         brandPhone: phone,
         brandLocation: "$area, $city",
         brandCategory: clicked.category,
-      );
+      ).then((waRes) {
+        if (waRes['ok'] == true) {
+          _statusBanner = isPremiumTier
+              ? "WhatsApp alert sent to ${clicked.name} (${tier.toUpperCase()}): brand details shared."
+              : "WhatsApp alert sent to ${clicked.name}: anonymous view notice (upgrade prompt).";
+          notifyListeners();
+        }
+      });
     }
     notifyListeners();
   }
