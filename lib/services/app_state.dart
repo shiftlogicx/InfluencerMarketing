@@ -1,6 +1,8 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/influencer.dart';
 import '../models/brand_user.dart';
+import '../models/campaign.dart';
 import '../models/profile_view.dart';
 import '../models/platform_media.dart';
 import 'mock_data.dart';
@@ -117,6 +119,43 @@ class AppState extends ChangeNotifier {
   List<ProfileView> _profileViews = [];
   List<ProfileView> get profileViews => _profileViews;
 
+  // Brand Campaigns & Guest QR Check-Ins (Brands only)
+  final List<BrandCampaign> _campaigns = [];
+  final Map<String, List<CampaignCheckIn>> _campaignCheckIns = {};
+
+  List<BrandCampaign> get campaigns {
+    final cleanEmail = _userEmail.trim().toLowerCase();
+    if (cleanEmail.isEmpty || cleanEmail == 'guest@gmail.com') {
+      return List.unmodifiable(_campaigns);
+    }
+    return List.unmodifiable(
+      _campaigns.where(
+        (c) =>
+            c.brandEmail.trim().isEmpty ||
+            c.brandEmail.trim().toLowerCase() == cleanEmail,
+      ),
+    );
+  }
+
+  List<CampaignCheckIn> checkInsForCampaign(String campaignId) =>
+      List.unmodifiable(_campaignCheckIns[campaignId] ?? const []);
+
+  int get campaignsHostedCount => campaigns.length;
+  int get successfulCampaignsCount =>
+      campaigns.where((c) => c.actualCheckIns > 0).length;
+  int get totalCampaignCheckIns =>
+      campaigns.fold(0, (sum, c) => sum + c.actualCheckIns);
+
+  double get averageTurnaroundRatioPercent {
+    final list = campaigns;
+    if (list.isEmpty) return 0.0;
+    final total = list.fold<double>(
+      0.0,
+      (sum, c) => sum + c.turnaroundRatioPercent,
+    );
+    return total / list.length;
+  }
+
   // Toast / Status Message
   String? _statusBanner;
   String? get statusBanner => _statusBanner;
@@ -191,6 +230,15 @@ class AppState extends ChangeNotifier {
       final dbViews = await SupabaseService.fetchProfileViews();
       if (dbViews.isNotEmpty) {
         _profileViews = dbViews;
+      }
+
+      final dbCampaigns = await SupabaseService.fetchCampaigns();
+      if (dbCampaigns.isNotEmpty) {
+        for (final c in dbCampaigns) {
+          if (!_campaigns.any((existing) => existing.id == c.id)) {
+            _campaigns.add(c);
+          }
+        }
       }
     } catch (_) {
       // Keep fallbacks
@@ -744,5 +792,234 @@ class AppState extends ChangeNotifier {
   void clearStatusBanner() {
     _statusBanner = null;
     notifyListeners();
+  }
+
+  // -------------------------------------------------------------
+  // BRAND CAMPAIGNS: Creation, QR Generation, Check-In Verification, & Summary
+  // -------------------------------------------------------------
+  String _generateCampaignQrToken(String campaignName) {
+    final alpha = campaignName.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final prefix = alpha.isEmpty
+        ? 'CMP'
+        : alpha.substring(0, alpha.length >= 4 ? 4 : alpha.length);
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rand = Random();
+    final suffix = List.generate(6, (_) => chars[rand.nextInt(chars.length)]).join();
+    return 'INF-$prefix-$suffix';
+  }
+
+  Future<BrandCampaign> createCampaign({
+    required String name,
+    required String eventType,
+    required String description,
+    required Influencer influencer,
+    required String associatedPhones,
+    required String venue,
+    required DateTime startDate,
+    required DateTime endDate,
+    int expectedGuests = 50,
+  }) async {
+    final now = DateTime.now();
+    final qrToken = _generateCampaignQrToken(name);
+    final resolvedBrandName = _brandUser.companyName.isNotEmpty
+        ? _brandUser.companyName
+        : (_userName.isNotEmpty ? _userName : 'Brand Partner');
+    final cleanBrandEmail = _userEmail.trim().toLowerCase();
+    final initialStatus = now.isAfter(endDate)
+        ? 'completed'
+        : (now.isBefore(startDate) ? 'upcoming' : 'active');
+
+    final campaign = BrandCampaign(
+      id: 'camp_${now.millisecondsSinceEpoch}',
+      brandId: _brandUser.id,
+      brandEmail: cleanBrandEmail,
+      brandName: resolvedBrandName,
+      name: name.trim(),
+      eventType: eventType.trim(),
+      description: description.trim(),
+      influencerId: influencer.id,
+      influencerName: influencer.name,
+      influencerPhone: influencer.contactPrimary,
+      influencerFollowers: influencer.followersCount,
+      associatedPhones: associatedPhones.trim(),
+      venue: venue.trim(),
+      qrCodeToken: qrToken,
+      expectedGuests: expectedGuests > 0 ? expectedGuests : 50,
+      actualCheckIns: 0,
+      startDate: startDate,
+      endDate: endDate,
+      status: initialStatus,
+      creatorNotified: true,
+      handoffNotes:
+          'Hand over this common QR Code ($qrToken) physically or digitally to ${influencer.name} (${influencer.contactPrimary}). Customers arriving at $venue present this code from ${influencer.name} so your team can verify matching entries.',
+      createdAt: now,
+    );
+
+    _campaigns.insert(0, campaign);
+    _statusBanner =
+        "Campaign '${campaign.name}' created! Common QR Code ($qrToken) ready for ${influencer.name}.";
+    notifyListeners();
+
+    // Persist campaign & convey invitation/QR details to linked creator
+    SupabaseService.upsertCampaign(campaign);
+
+    final inviteView = ProfileView(
+      id: 'view_camp_${now.millisecondsSinceEpoch}',
+      influencerId: influencer.id,
+      brandId: _brandUser.id,
+      brandName: resolvedBrandName,
+      brandEmail: cleanBrandEmail.isNotEmpty ? cleanBrandEmail : 'brand@influencer.io',
+      brandCategory: '$eventType • QR: $qrToken',
+      brandLocation: venue.trim().isNotEmpty ? venue.trim() : '$_brandArea, $_selectedCity',
+      brandArea: _brandArea,
+      brandPhone: associatedPhones.trim(),
+      createdAt: now,
+      notifiedViaEmail: true,
+      isDirectConnect: true,
+      isUnlockedByCreator: true,
+    );
+    _profileViews.insert(0, inviteView);
+    SupabaseService.recordProfileView(inviteView);
+
+    if (influencer.contactPrimary.trim().isNotEmpty) {
+      SupabaseService.sendWhatsAppProfileViewAlert(
+        influencerPhone: influencer.contactPrimary.trim(),
+        influencerTier: influencer.membershipTier,
+        brandName: resolvedBrandName,
+        brandPerson: _brandUser.name,
+        brandPhone: associatedPhones.trim(),
+        brandLocation: venue.trim(),
+        brandCategory: '$eventType QR: $qrToken',
+      );
+    }
+
+    SupabaseService.notifyCampaignSummary(
+      event: 'campaign_created',
+      campaign: campaign,
+      campaignsHosted: campaignsHostedCount,
+      successfulCampaigns: successfulCampaignsCount,
+      influencerEmail: influencer.emailWork,
+    );
+
+    return campaign;
+  }
+
+  /// Verifies a customer's presented QR code against the campaign's common QR code.
+  QrVerificationResult verifyCampaignQrCode(
+    String rawInput, {
+    String? campaignId,
+    String guestLabel = 'Event Guest',
+  }) {
+    final scanned = rawInput.trim().toUpperCase();
+    if (scanned.isEmpty) {
+      return const QrVerificationResult(
+        isValid: false,
+        message: 'Please scan or enter a QR code to verify.',
+      );
+    }
+
+    BrandCampaign? target;
+    if (campaignId != null) {
+      final idx = _campaigns.indexWhere((c) => c.id == campaignId);
+      if (idx == -1) {
+        return const QrVerificationResult(
+          isValid: false,
+          message: 'Campaign not found.',
+        );
+      }
+      final candidate = _campaigns[idx];
+      if (candidate.qrCodeToken.toUpperCase() != scanned) {
+        return QrVerificationResult(
+          isValid: false,
+          campaign: candidate,
+          message:
+              'QR Code mismatch! Expected code for "${candidate.name}" does not match "$scanned".',
+        );
+      }
+      target = candidate;
+    } else {
+      final idx = _campaigns.indexWhere(
+        (c) => c.qrCodeToken.toUpperCase() == scanned,
+      );
+      if (idx == -1) {
+        return QrVerificationResult(
+          isValid: false,
+          message: 'Invalid QR Code "$scanned". No matching campaign found.',
+        );
+      }
+      target = _campaigns[idx];
+    }
+
+    if (target.isCompleted) {
+      return QrVerificationResult(
+        isValid: false,
+        campaign: target,
+        message: 'Campaign "${target.name}" has already ended.',
+      );
+    }
+
+    final checkIn = CampaignCheckIn(
+      id: 'chk_${DateTime.now().millisecondsSinceEpoch}_${target.actualCheckIns + 1}',
+      campaignId: target.id,
+      scannedCode: scanned,
+      guestLabel: guestLabel.trim().isEmpty ? 'Event Guest' : guestLabel.trim(),
+      verifiedAt: DateTime.now(),
+    );
+
+    final updated = target.copyWith(
+      actualCheckIns: target.actualCheckIns + 1,
+      status: 'active',
+    );
+    final idx = _campaigns.indexWhere((c) => c.id == target!.id);
+    if (idx != -1) {
+      _campaigns[idx] = updated;
+    }
+    _campaignCheckIns.putIfAbsent(updated.id, () => []).insert(0, checkIn);
+
+    _statusBanner =
+        'Verified QR! Guest #${updated.actualCheckIns} checked in for ${updated.name} (${updated.turnaroundRatioFormatted} turnaround).';
+    notifyListeners();
+
+    SupabaseService.upsertCampaign(updated);
+    SupabaseService.recordCampaignCheckIn(checkIn);
+
+    return QrVerificationResult(
+      isValid: true,
+      message:
+          'QR Code Matched! Customer #${updated.actualCheckIns} checked in for ${updated.name}.',
+      campaign: updated,
+      checkIn: checkIn,
+    );
+  }
+
+  /// Ends a campaign and sends the end-of-campaign turnout & turnaround summary email to the brand.
+  Future<BrandCampaign?> completeCampaign(String campaignId) async {
+    final idx = _campaigns.indexWhere((c) => c.id == campaignId);
+    if (idx == -1) return null;
+
+    var updated = _campaigns[idx].copyWith(status: 'completed');
+    _campaigns[idx] = updated;
+    notifyListeners();
+
+    final mailRes = await SupabaseService.notifyCampaignSummary(
+      event: 'campaign_completed',
+      campaign: updated,
+      campaignsHosted: campaignsHostedCount,
+      successfulCampaigns: successfulCampaignsCount,
+    );
+
+    if (mailRes['ok'] == true) {
+      updated = updated.copyWith(summaryMailSent: true);
+      _campaigns[idx] = updated;
+      _statusBanner =
+          'Campaign "${updated.name}" completed! Summary mailed to ${updated.brandEmail}.';
+    } else {
+      _statusBanner =
+          'Campaign "${updated.name}" completed! Final turnaround: ${updated.actualCheckIns}/${updated.expectedGuests} guests (${updated.turnaroundRatioFormatted}).';
+    }
+    notifyListeners();
+
+    SupabaseService.upsertCampaign(updated);
+    return updated;
   }
 }

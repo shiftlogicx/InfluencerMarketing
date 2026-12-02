@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/influencer.dart';
 import '../models/brand_user.dart';
+import '../models/campaign.dart';
 import '../models/profile_view.dart';
 import '../models/platform_media.dart';
 import 'mock_data.dart';
@@ -527,5 +528,100 @@ class SupabaseService {
       );
     }
     return inf;
+  }
+
+  // -------------------------------------------------------------
+  // BRAND CAMPAIGNS & QR CHECK-INS: campaigns + campaign_checkins
+  // -------------------------------------------------------------
+  static Future<List<BrandCampaign>> fetchCampaigns({String? brandEmail}) async {
+    try {
+      final filter = (brandEmail != null && brandEmail.trim().isNotEmpty)
+          ? "&brand_email=eq.${Uri.encodeComponent(brandEmail.toLowerCase().trim())}"
+          : "";
+      final res = await http.get(
+        Uri.parse("$url/rest/v1/campaigns?select=*&order=created_at.desc$filter"),
+        headers: _headers,
+      );
+      if (res.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(res.body);
+        return data
+            .map((e) => BrandCampaign.fromJson(e as Map<String, dynamic>))
+            .toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  static Future<bool> upsertCampaign(BrandCampaign campaign) async {
+    try {
+      final res = await http.post(
+        Uri.parse("$url/rest/v1/campaigns?on_conflict=id"),
+        headers: {
+          ..._headers,
+          "Prefer": "return=representation,resolution=merge-duplicates",
+        },
+        body: jsonEncode(campaign.toSupabaseMap()),
+      );
+      return res.statusCode == 200 || res.statusCode == 201 || res.statusCode == 204;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> recordCampaignCheckIn(CampaignCheckIn checkIn) async {
+    try {
+      final res = await http.post(
+        Uri.parse("$url/rest/v1/campaign_checkins"),
+        headers: _headers,
+        body: jsonEncode(checkIn.toSupabaseMap()),
+      );
+      return res.statusCode == 200 || res.statusCode == 201;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<Map<String, dynamic>> notifyCampaignSummary({
+    required String event,
+    required BrandCampaign campaign,
+    required int campaignsHosted,
+    required int successfulCampaigns,
+    String? influencerEmail,
+  }) async {
+    try {
+      final res = await http.post(
+        Uri.parse("$url/functions/v1/notify-campaign-summary"),
+        headers: _headers,
+        body: jsonEncode({
+          "event": event,
+          "brand_email": campaign.brandEmail,
+          "brand_name": campaign.brandName,
+          "campaign_name": campaign.name,
+          "event_type": campaign.eventType,
+          "venue": campaign.venue,
+          "qr_code_token": campaign.qrCodeToken,
+          "influencer_name": campaign.influencerName,
+          "influencer_phone": campaign.influencerPhone,
+          "influencer_email": influencerEmail ?? "",
+          "associated_phones": campaign.associatedPhones,
+          "start_date": campaign.startDate.toIso8601String(),
+          "end_date": campaign.endDate.toIso8601String(),
+          "campaigns_hosted": campaignsHosted,
+          "successful_campaigns": successfulCampaigns,
+          "actual_checkins": campaign.actualCheckIns,
+          "expected_guests": campaign.expectedGuests,
+          "turnaround_ratio_percent": campaign.turnaroundRatioPercent,
+        }),
+      );
+      final Map<String, dynamic> body =
+          res.body.isNotEmpty ? (jsonDecode(res.body) as Map<String, dynamic>) : {};
+      return {
+        "ok": res.statusCode == 200 && body["status"] == "sent",
+        "http_status": res.statusCode,
+        ...body,
+      };
+    } catch (e) {
+      return {"ok": false, "status": "network_error", "message": e.toString()};
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:influncermarketing/services/app_state.dart';
 import 'package:influncermarketing/theme/app_theme.dart';
 import 'package:influncermarketing/views/auth_sso_dialog.dart';
+import 'package:influncermarketing/views/brand_campaigns_view.dart';
 import 'package:influncermarketing/views/brand_onboarding_modal.dart';
 import 'package:influncermarketing/views/notification_engine_view.dart';
 import 'package:influncermarketing/views/support_faq_view.dart';
@@ -210,6 +211,125 @@ void main() {
     expect(find.textContaining('coordinates'), findsNothing);
     expect(find.textContaining('Brand Access Pass'), findsNothing);
     expect(find.textContaining('Brand Pass'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Brand Campaigns end-to-end: create campaign, generate QR, verify guest check-ins, turnaround ratio, and complete summary', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = AppState();
+    state.signInWithGoogle(
+      email: 'brand@bluetokai.in',
+      name: 'Vikram Sharma',
+      role: 'brand',
+      isOnboarded: true,
+      companyName: 'Blue Tokai Coffee',
+      phone: '9822081132',
+      address: 'Lane 7, Koregaon Park',
+      city: 'Pune',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: AnimatedBuilder(
+            animation: state,
+            builder: (context, _) => BrandCampaignsView(appState: state),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Brand Campaigns & QR Check-Ins'), findsOneWidget);
+    expect(find.text('No Campaigns Hosted Yet'), findsOneWidget);
+
+    // 1. Open Create Campaign modal and fill inauguration details
+    await tester.tap(find.text('Create Campaign'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Campaign Name *'),
+      'KP Flagship Inauguration',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Campaign Description *'),
+      'Grand ribbon cutting ceremony with creators and VIP coffee tasting.',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Target Guests *'),
+      '20',
+    );
+
+    final launchBtn = find.text('Generate Common QR & Launch Campaign');
+    await tester.ensureVisible(launchBtn);
+    await tester.tap(launchBtn);
+    await tester.pumpAndSettle();
+
+    // 2. Verify generated QR Pass & Handoff Note dialog opens automatically
+    expect(find.text('Common Campaign QR Pass'), findsOneWidget);
+    expect(find.text('Handoff Note for Creator'), findsOneWidget);
+    expect(state.campaignsHostedCount, 1);
+
+    final created = state.campaigns.first;
+    expect(created.qrCodeToken, startsWith('INF-'));
+    expect(created.eventType, 'Inauguration');
+    expect(state.profileViews.first.brandCategory, contains(created.qrCodeToken));
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    // 3. Verify Guest QR: mismatch rejects, valid match increments turnaround ratio
+    await tester.tap(find.text('Verify Guest QR').first);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Scanned / Customer QR Code *'),
+      'WRONG-CODE-999',
+    );
+    await tester.tap(find.text('Verify & Match QR Code'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Invalid QR Code'), findsOneWidget);
+    expect(state.totalCampaignCheckIns, 0);
+
+    // Now scan matching campaign QR twice
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Scanned / Customer QR Code *'),
+      created.qrCodeToken,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Guest Name / Note (Optional)'),
+      'Riya Verma',
+    );
+    await tester.tap(find.text('Verify & Match QR Code'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('QR Code Matched! Customer #1 checked in'), findsOneWidget);
+
+    await tester.tap(find.text('Verify & Match QR Code'));
+    await tester.pumpAndSettle();
+    expect(state.totalCampaignCheckIns, 2);
+    expect(state.campaigns.first.turnaroundRatioFormatted, '10.0%');
+
+    await tester.tap(find.byIcon(Icons.close).first);
+    await tester.pumpAndSettle();
+
+    // 4. End campaign & verify completion summary metrics
+    final endBtn = find.text('End Campaign & Send Summary');
+    await tester.ensureVisible(endBtn);
+    await tester.tap(endBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('End-of-Campaign Summary Report'), findsOneWidget);
+    expect(find.text('COMPLETED'), findsOneWidget);
+    expect(find.text('2 / 20'), findsOneWidget);
+    expect(find.text('10.0%'), findsWidgets);
+    expect(state.successfulCampaignsCount, 1);
+
+    await tester.tap(find.text('Close Summary'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

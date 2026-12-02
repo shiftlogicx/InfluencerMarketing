@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pulse_logo.dart';
+import 'brand_campaigns_view.dart';
 import 'brand_discovery_view.dart';
 import 'brand_onboarding_modal.dart';
 import 'influencer_detail_modal.dart';
@@ -82,6 +83,38 @@ class _HomeShellState extends State<HomeShell> {
                   child: _buildCurrentTabContent(state, isBrand),
                 ),
               ),
+
+              // Mobile / Compact Bottom Navigation Bar
+              if (!isWide && state.isOnboarded)
+                Container(
+                  decoration: const BoxDecoration(
+                    color: AppTheme.surface,
+                    border: Border(top: BorderSide(color: AppTheme.borderSubtle)),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: isBrand
+                              ? [
+                                  _buildNavTabItem("Discover", 0, Icons.explore_outlined),
+                                  _buildNavTabItem("Unlocked", 1, Icons.contact_phone_outlined),
+                                  _buildNavTabItem("Campaigns", 2, Icons.qr_code_scanner_rounded),
+                                  _buildNavTabItem("Support", 3, Icons.help_outline),
+                                ]
+                              : [
+                                  _buildNavTabItem("Leads", 0, Icons.dashboard_outlined),
+                                  _buildNavTabItem("Support", 1, Icons.help_outline),
+                                ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
 
@@ -271,7 +304,8 @@ class _HomeShellState extends State<HomeShell> {
                       ? [
                           _buildNavTabItem("Discover Feed", 0, Icons.explore_outlined),
                           _buildNavTabItem("Unlocked Contacts", 1, Icons.contact_phone_outlined),
-                          _buildNavTabItem("Support & FAQs", 2, Icons.help_outline),
+                          _buildNavTabItem("Campaigns", 2, Icons.qr_code_scanner_rounded),
+                          _buildNavTabItem("Support & FAQs", 3, Icons.help_outline),
                         ]
                       : [
                           _buildNavTabItem("Leads Dashboard", 0, Icons.dashboard_outlined),
@@ -469,6 +503,8 @@ class _HomeShellState extends State<HomeShell> {
         case 1:
           return _buildUnlockedLeadsView(state);
         case 2:
+          return BrandCampaignsView(appState: state);
+        case 3:
           return SupportFaqView(appState: state);
         default:
           return BrandDiscoveryView(
