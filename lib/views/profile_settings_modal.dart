@@ -77,7 +77,7 @@ class _ProfileSettingsModalState extends State<ProfileSettingsModal> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         backgroundColor: AppTheme.appleGreen,
-        content: Text("Profile settings & preferences saved to Supabase!", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+        content: Text("Profile settings & preferences saved!", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -278,7 +278,7 @@ class _ProfileSettingsModalState extends State<ProfileSettingsModal> {
 
                   const SizedBox(height: 24),
 
-                  // Plan & Billing
+                  // Plan & Account Status
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -293,37 +293,38 @@ class _ProfileSettingsModalState extends State<ProfileSettingsModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isBrand ? "Brand Access Pass" : "Creator Tier Status",
+                              isBrand ? "Brand Account Status" : "Creator Tier Status",
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               isBrand
-                                  ? (state.brandUser.isSubscribed ? "Active Subscription • ₹49/mo" : "Inactive (Coordinates Blurred)")
+                                  ? "Verified Brand • Free Direct Creator Inquiries"
                                   : "${state.activeInfluencer.membershipTier.toUpperCase()} Member (Free Early Access)",
                               style: TextStyle(
                                 fontSize: 11,
-                                color: (isBrand && state.brandUser.isSubscribed) || (!isBrand && state.activeInfluencer.isPremium)
+                                color: isBrand || state.activeInfluencer.isPremium
                                     ? AppTheme.appleGreen
                                     : AppTheme.textSecondary,
                               ),
                             ),
                           ],
                         ),
-                        TextButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            PaywallModal.show(context, state, target: isBrand ? 'brand_unlock' : 'influencer_upgrade');
-                          },
-                          child: Text(
-                            isBrand ? "Manage Pass" : "Upgrade VIP",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold,
+                        if (!isBrand)
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              PaywallModal.show(context, state, target: 'influencer_upgrade');
+                            },
+                            child: const Text(
+                              "Upgrade VIP",
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.appleGold,
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),

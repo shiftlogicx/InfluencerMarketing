@@ -80,7 +80,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: Text(
                   isBrand
-                      ? "Everything you need to know about discovering regional creators, unblurring direct coordinates, and running high-ROI campaigns."
+                      ? "Everything you need to know about discovering regional creators, sending direct inquiries, and running high-ROI campaigns."
                       : "Answers on profile discovery, early access Gold membership, lead alert notifications, and keeping 100% of your earnings.",
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
@@ -109,64 +109,78 @@ class _SupportFaqViewState extends State<SupportFaqView> {
   }
 
   Widget _buildSupportContactGrid(bool isBrand) {
+    final cards = isBrand
+        ? [
+            _buildHelpCard(
+              icon: Icons.support_agent,
+              title: "Brand Concierge",
+              subtitle: "Direct assistance with hiring creators, custom regional lists & invoicing.",
+              actionLabel: "shiftlogiciq@gmail.com",
+              accentColor: AppTheme.appleBlue,
+            ),
+            _buildHelpCard(
+              icon: Icons.campaign_outlined,
+              title: "Bulk Campaign Curation",
+              subtitle: "Launching a store or restaurant in Pune or Mumbai? We assist with 10+ creators.",
+              actionLabel: "Request Campaign Scout",
+              accentColor: AppTheme.appleGreen,
+            ),
+            _buildHelpCard(
+              icon: Icons.receipt_long_outlined,
+              title: "Billing & Support",
+              subtitle: "GST invoices, corporate receipts & account inquiry assistance.",
+              actionLabel: "Instant Helpdesk",
+              accentColor: AppTheme.appleGold,
+            ),
+          ]
+        : [
+            _buildHelpCard(
+              icon: Icons.verified_user_outlined,
+              title: "Creator Verification",
+              subtitle: "Fast-track your profile verification and showcase past brand analytics.",
+              actionLabel: "shiftlogiciq@gmail.com",
+              accentColor: AppTheme.appleGold,
+            ),
+            _buildHelpCard(
+              icon: Icons.insights_outlined,
+              title: "Lead Notification Support",
+              subtitle: "Ensure your WhatsApp & work email receive real-time brand interest alerts.",
+              actionLabel: "Check Notification Status",
+              accentColor: AppTheme.appleBlue,
+            ),
+            _buildHelpCard(
+              icon: Icons.handshake_outlined,
+              title: "Collaboration Rights",
+              subtitle: "Tips on standard rate cards, contract terms, and client communication.",
+              actionLabel: "Creator Knowledge Base",
+              accentColor: AppTheme.royalBurgundy,
+            ),
+          ];
+
     return LayoutBuilder(
       builder: (ctx, constraints) {
-        final isNarrow = constraints.maxWidth < 650;
+        final isNarrow = constraints.maxWidth < 720;
+        if (isNarrow) {
+          return Column(
+            children: [
+              for (int i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(height: 14),
+                cards[i],
+              ],
+            ],
+          );
+        }
 
-        return GridView.count(
-          crossAxisCount: isNarrow ? 1 : 3,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: isNarrow ? 2.8 : 1.35,
-          children: isBrand
-              ? [
-                  _buildHelpCard(
-                    icon: Icons.support_agent,
-                    title: "Brand Concierge",
-                    subtitle: "Direct assistance with hiring creators, custom regional lists & invoicing.",
-                    actionLabel: "shiftlogiciq@gmail.com",
-                    accentColor: AppTheme.appleBlue,
-                  ),
-                  _buildHelpCard(
-                    icon: Icons.campaign_outlined,
-                    title: "Bulk Campaign Curation",
-                    subtitle: "Launching a store or restaurant in Pune or Mumbai? We assist with 10+ creators.",
-                    actionLabel: "Request Campaign Scout",
-                    accentColor: AppTheme.appleGreen,
-                  ),
-                  _buildHelpCard(
-                    icon: Icons.receipt_long_outlined,
-                    title: "Razorpay Billing Support",
-                    subtitle: "GST invoices, corporate receipts & subscription management.",
-                    actionLabel: "Instant Helpdesk",
-                    accentColor: AppTheme.appleGold,
-                  ),
-                ]
-              : [
-                  _buildHelpCard(
-                    icon: Icons.verified_user_outlined,
-                    title: "Creator Verification",
-                    subtitle: "Fast-track your profile verification and showcase past brand analytics.",
-                    actionLabel: "shiftlogiciq@gmail.com",
-                    accentColor: AppTheme.appleGold,
-                  ),
-                  _buildHelpCard(
-                    icon: Icons.insights_outlined,
-                    title: "Lead Notification Support",
-                    subtitle: "Ensure your work email receives real-time brand interest dispatches.",
-                    actionLabel: "Check Email Status",
-                    accentColor: AppTheme.appleBlue,
-                  ),
-                  _buildHelpCard(
-                    icon: Icons.handshake_outlined,
-                    title: "Collaboration Rights",
-                    subtitle: "Tips on standard rate cards, contract terms, and client communication.",
-                    actionLabel: "Creator Knowledge Base",
-                    accentColor: AppTheme.royalBurgundy,
-                  ),
-                ],
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (int i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(width: 16),
+                Expanded(child: cards[i]),
+              ],
+            ],
+          ),
         );
       },
     );
@@ -190,36 +204,44 @@ class _SupportFaqViewState extends State<SupportFaqView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 20, color: accentColor),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 20, color: accentColor),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
-                ),
+              const SizedBox(height: 10),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.4),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.4),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Row(
             children: [
-              Text(
-                actionLabel,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentColor),
+              Flexible(
+                child: Text(
+                  actionLabel,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentColor),
+                ),
               ),
               const SizedBox(width: 4),
               Icon(Icons.arrow_forward_ios, size: 10, color: accentColor),
@@ -235,15 +257,15 @@ class _SupportFaqViewState extends State<SupportFaqView> {
         ? [
             {
               "q": "How does connecting with creators work on influencer.io?",
-              "a": "influencer.io is a zero-commission marketplace. Once you unblur a creator's contact coordinates, you reach out to them directly via Phone, WhatsApp, personal email, and Instagram. There are no middleman agency fees or escrow deductions."
+              "a": "influencer.io is a zero-commission marketplace. Once you send an inquiry to a creator, you unlock their direct Phone, WhatsApp, email, and social handles. There are no middleman agency fees or escrow deductions."
             },
             {
-              "q": "Why are contact coordinates initially blurred on the discover feed?",
-              "a": "Creators on our platform are vetted regional micro-influencers. Contact details are kept private to shield them from scrapers and telemarketing spam, ensuring only genuine brands initiate communication."
+              "q": "Why are contact details initially blurred on the discover feed?",
+              "a": "Creators on our platform are vetted regional micro-influencers. Contact details are kept private until an inquiry is sent to shield them from scrapers and spam, ensuring only genuine brands initiate communication."
             },
             {
-              "q": "What is the ₹49/month Brand Access Pass?",
-              "a": "The Brand Access Pass allows you to unblur contact coordinates across all regional creators across India. It is billed directly through Razorpay, carries zero setup fees, and can be cancelled anytime with a single click."
+              "q": "How much does it cost to send an inquiry to a creator?",
+              "a": "Sending an inquiry is currently ₹0 (early access free promo, normally ₹49). Once sent, the creator's direct phone, WhatsApp, and work email are immediately unlocked in your Unlocked Contacts tab."
             },
             {
               "q": "How is the creator pricing per reel determined?",
@@ -251,7 +273,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
             },
             {
               "q": "Can I search for creators in cities other than Pune?",
-              "a": "Yes! While our geo-location engine initially surfaces creators near your current region (e.g. Pune), you can switch the location dropdown anytime to Mumbai, Bengaluru, Delhi NCR, Hyderabad, Chennai, and more."
+              "a": "Yes! You can switch the city filter dropdown anytime to explore creators across Mumbai, Bengaluru, Delhi NCR, Hyderabad, Chennai, and more."
             },
             {
               "q": "How can I request support for a large-scale campaign launch?",
@@ -265,7 +287,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
             },
             {
               "q": "How do Brand View and Lead Alert notifications work?",
-              "a": "Whenever a verified brand searches your niche and views your profile, our notification engine logs the inquiry and dispatches a real-time lead alert to your dashboard and work email, allowing you to connect directly with the hiring manager."
+              "a": "Whenever a verified brand searches your niche and views your profile, our notification engine logs the inquiry and dispatches a real-time lead alert to your dashboard and WhatsApp, allowing you to connect directly with the hiring manager."
             },
             {
               "q": "Do I have to pay any commission on deals I close with brands?",
@@ -273,7 +295,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
             },
             {
               "q": "Are my personal phone number and personal email visible to the public?",
-              "a": "No. All contact coordinates are strictly blurred on the public marketplace. Only verified brands with an active pass can view your coordinates."
+              "a": "No. All contact details are blurred on the public marketplace until a verified brand initiates an inquiry."
             },
             {
               "q": "What is the Burgundy VIP Membership?",

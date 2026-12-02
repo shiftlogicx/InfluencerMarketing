@@ -168,7 +168,7 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
 
                     const SizedBox(height: 16),
 
-                    // Direct Contact Coordinates Card
+                    // Creator Contact Details Card
                     _buildContactCard(creator),
                   ],
                 ),
@@ -471,7 +471,7 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
               Icon(Icons.verified, size: 14, color: AppTheme.appleBlue),
               SizedBox(width: 6),
               Text(
-                "Direct Creator Coordinates",
+                "Creator Contact Details",
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
               ),
             ],

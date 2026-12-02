@@ -198,7 +198,7 @@ class _BrandOnboardingFormState extends State<BrandOnboardingForm> {
             const Divider(color: AppTheme.borderSubtle, height: 1),
             const SizedBox(height: 18),
 
-            // GPS Location Banner
+            // City Banner
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -208,11 +208,11 @@ class _BrandOnboardingFormState extends State<BrandOnboardingForm> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.my_location, color: AppTheme.appleBlue, size: 16),
+                  const Icon(Icons.location_on_outlined, color: AppTheme.appleBlue, size: 16),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      "Location Detected: ${state.detectedCity} (${state.coordinatesText})",
+                      "Primary Market: ${state.detectedCity}",
                       style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
                     ),
                   ),

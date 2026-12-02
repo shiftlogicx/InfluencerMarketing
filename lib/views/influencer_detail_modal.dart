@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/influencer.dart';
@@ -311,8 +312,8 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
 
                     const SizedBox(height: 20),
 
-                    // Direct Contact Coordinates Box
-                    _buildCoordinatesCard(context, creator, isUnlocked),
+                    // Creator Contact Details Box
+                    _buildContactDetailsCard(context, creator, isUnlocked),
                   ],
                 ),
               ),
@@ -569,7 +570,7 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
     );
   }
 
-  Widget _buildCoordinatesCard(BuildContext context, Influencer creator, bool isUnlocked) {
+  Widget _buildContactDetailsCard(BuildContext context, Influencer creator, bool isUnlocked) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -587,22 +588,43 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
   }
 
   Widget _buildLockedPreview(BuildContext context, Influencer creator) {
+    final cleanPhone = creator.contactPrimary.trim();
+    final phonePrefix = cleanPhone.length >= 4 ? cleanPhone.substring(0, 4) : "+91 ";
+    final phoneRest = cleanPhone.length > 4 ? cleanPhone.substring(4) : "98231 44521";
+
+    final cleanEmail = creator.emailWork.trim();
+    final emailPrefix = cleanEmail.isNotEmpty ? cleanEmail.substring(0, cleanEmail.length >= 2 ? 2 : 1) : "c";
+    final emailRest = cleanEmail.length > 2 ? cleanEmail.substring(2) : "reator@work.in";
+
+    final igHandle = (creator.socialLinks['ig'] ?? '@creator').trim();
+    final igPrefix = igHandle.length >= 3 ? igHandle.substring(0, 3) : "@c";
+    final igRest = igHandle.length > 3 ? igHandle.substring(3) : "reator_official";
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(Icons.lock_outline, color: AppTheme.appleBlue, size: 18),
-            SizedBox(width: 8),
+            const Row(
+              children: [
+                Icon(Icons.lock_outline, color: AppTheme.appleBlue, size: 18),
+                SizedBox(width: 8),
+                Text(
+                  "Creator Contact Details",
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+                ),
+              ],
+            ),
             Text(
-              "Direct Creator Contact Coordinates",
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+              "${creator.city}, ${creator.state}",
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.appleBlue),
             ),
           ],
         ),
         const SizedBox(height: 6),
         const Text(
-          "Direct WhatsApp, mobile numbers, and agency work emails are available to verified brand subscribers.",
+          "Send an inquiry to unlock verified WhatsApp, phone, and email details directly.",
           style: TextStyle(fontSize: 12, color: Color(0xFFA1A1A6), height: 1.35),
         ),
         const SizedBox(height: 12),
@@ -617,11 +639,11 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildMaskedRow(Icons.phone_android, "WhatsApp / Mobile", "+91 98231 ••••••"),
+              _buildBlurredFieldRow(Icons.phone_android, "WhatsApp / Mobile", phonePrefix, phoneRest),
               const SizedBox(height: 6),
-              _buildMaskedRow(Icons.email_outlined, "Work Email", "collab.creator••••@gmail.com"),
+              _buildBlurredFieldRow(Icons.email_outlined, "Work Email", emailPrefix, emailRest),
               const SizedBox(height: 6),
-              _buildMaskedRow(Icons.camera_alt_outlined, "Direct Handle", "@${creator.name.toLowerCase().replaceAll(' ', '')}_••••"),
+              _buildBlurredFieldRow(Icons.camera_alt_outlined, "Instagram Handle", igPrefix, igRest),
             ],
           ),
         ),
@@ -681,13 +703,25 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
     );
   }
 
-  Widget _buildMaskedRow(IconData icon, String label, String maskedVal) {
+  Widget _buildBlurredFieldRow(IconData icon, String label, String visiblePrefix, String blurredRest) {
     return Row(
       children: [
         Icon(icon, size: 14, color: AppTheme.appleBlue),
         const SizedBox(width: 8),
         Text("$label: ", style: const TextStyle(fontSize: 12, color: Color(0xFF8E8E93))),
-        Text(maskedVal, style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+        Text(visiblePrefix, style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w600)),
+        Flexible(
+          child: ClipRect(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
+              child: Text(
+                blurredRest,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -704,7 +738,7 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
                 Icon(Icons.check_circle, color: AppTheme.appleGreen, size: 18),
                 SizedBox(width: 8),
                 Text(
-                  "Verified Direct Coordinates",
+                  "Verified Contact Details",
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
                 ),
               ],

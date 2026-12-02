@@ -119,7 +119,7 @@ class _PaywallModalState extends State<PaywallModal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isBrand ? "Razorpay Brand Access Pass" : "Creator Membership Pass",
+                          isBrand ? "Direct Creator Inquiries" : "Creator Membership",
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         Text(

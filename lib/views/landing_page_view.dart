@@ -1763,7 +1763,7 @@ class _LandingPageViewState extends State<LandingPageView> {
       ),
       (
         "Are creator reels & portfolios updated live?",
-        "Yes! Creators publish real media kits, portfolio images, and embedded Instagram Reels or YouTube Shorts synced directly via Supabase."
+        "Yes! Creators publish real media kits, portfolio images, and embedded Instagram Reels or YouTube Shorts in their verified showcase."
       ),
       (
         "How fast can a brand launch a local campaign?",
@@ -1908,7 +1908,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                 text: const TextSpan(
                   style: TextStyle(fontSize: 13.5, color: _neonGreen, fontWeight: FontWeight.w600),
                   children: [
-                    TextSpan(text: "Brand Pass ("),
+                    TextSpan(text: "Brand Inquiries ("),
                     TextSpan(
                       text: "₹49",
                       style: TextStyle(decoration: TextDecoration.lineThrough, color: Colors.white54),

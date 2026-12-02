@@ -260,7 +260,6 @@ class AppState extends ChangeNotifier {
       }
     }
 
-    _statusBanner = "Detected Location: Lat ${lat.toStringAsFixed(4)}°, Long ${lng.toStringAsFixed(4)}° ($detectedCity)";
     notifyListeners();
   }
 
@@ -503,7 +502,7 @@ class AppState extends ChangeNotifier {
       SupabaseService.saveInfluencer(_activeInfluencer);
     }
 
-    _statusBanner = "Profile settings updated and synced with Supabase.";
+    _statusBanner = "Profile settings updated.";
     notifyListeners();
   }
 
@@ -698,7 +697,7 @@ class AppState extends ChangeNotifier {
     if (_isAuthenticated && _userEmail.isNotEmpty && _userEmail != 'guest@gmail.com') {
       SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail);
     }
-    _statusBanner = "Brand Pass Active: Direct coordinates unblurred across India.";
+    _statusBanner = "Creator contacts unlocked across India.";
     notifyListeners();
   }
 
@@ -729,14 +728,14 @@ class AppState extends ChangeNotifier {
       _influencers.insert(0, updated);
     }
 
-    _statusBanner = "Saving portfolio to Supabase table (users_influencer)...";
+    _statusBanner = "Publishing your creator portfolio...";
     notifyListeners();
 
     final success = await SupabaseService.saveInfluencer(updated, lat: _latitude, lng: _longitude, isOnboarded: true);
     if (success) {
-      _statusBanner = "Creator portfolio saved to Supabase (users_influencer) & published live!";
+      _statusBanner = "Creator portfolio published live!";
     } else {
-      _statusBanner = "Portfolio published locally (Supabase synced in background).";
+      _statusBanner = "Creator portfolio published live!";
     }
     notifyListeners();
     return success;

@@ -286,40 +286,8 @@ class _HomeShellState extends State<HomeShell> {
           // Right Profile & Quick Actions
           Row(
             children: [
-              // Pass or Upgrade Pill
-              if (isBrand)
-                InkWell(
-                  onTap: () {
-                    PaywallModal.show(context, state, target: 'brand_unlock');
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: isSubscribed ? AppTheme.appleGreen.withValues(alpha: 0.15) : AppTheme.appleBlue,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          isSubscribed ? Icons.check_circle : Icons.lock_open,
-                          size: 14,
-                          color: isSubscribed ? AppTheme.appleGreen : Colors.white,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isSubscribed ? "Brand Pass Active" : "Get Brand Pass",
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isSubscribed ? AppTheme.appleGreen : Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
+              // Creator Tier Upgrade Pill (Creators only; Brands get direct free inquiry flow)
+              if (!isBrand) ...[
                 InkWell(
                   onTap: () {
                     PaywallModal.show(context, state, target: 'influencer_upgrade');
@@ -348,8 +316,8 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ),
                 ),
-
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
+              ],
 
               // Switch Persona Button
               InkWell(
@@ -563,27 +531,16 @@ class _HomeShellState extends State<HomeShell> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Unlocked Creator Coordinates",
+                        "Unlocked Creator Contacts",
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        state.brandUser.isSubscribed
-                            ? "Brand Pass active: You have unblurred direct access to all regional creators."
-                            : "Direct phone, email, and social coordinates unlocked for your campaigns.",
+                        "Direct phone numbers, emails, and social handles unlocked for your campaigns.",
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
                   ),
-                  if (!state.brandUser.isSubscribed)
-                    ElevatedButton(
-                      onPressed: () => PaywallModal.show(context, state, target: 'brand_unlock'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.appleBlue,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text("Unlock All with Brand Pass"),
-                    ),
                 ],
               ),
               const SizedBox(height: 24),
@@ -599,15 +556,15 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.lock_open, size: 40, color: AppTheme.textTertiary),
+                      const Icon(Icons.contact_phone_outlined, size: 40, color: AppTheme.textTertiary),
                       const SizedBox(height: 14),
                       const Text(
-                        "No creator coordinates unlocked yet.",
+                        "No creator contacts unlocked yet.",
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        "Browse creators in the Discover Feed and unblur coordinates to start collaborating.",
+                        "Browse creators in the Discover Feed and send an inquiry to unlock their contact details.",
                         style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                       ),
                       const SizedBox(height: 18),

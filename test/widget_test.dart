@@ -5,6 +5,7 @@ import 'package:influncermarketing/theme/app_theme.dart';
 import 'package:influncermarketing/views/auth_sso_dialog.dart';
 import 'package:influncermarketing/views/brand_onboarding_modal.dart';
 import 'package:influncermarketing/views/notification_engine_view.dart';
+import 'package:influncermarketing/views/support_faq_view.dart';
 
 void main() {
   testWidgets('AuthSsoDialog shows Google SSO for both Brand and Creator without OTP', (WidgetTester tester) async {
@@ -180,5 +181,35 @@ void main() {
 
     expect(find.text('IDENTITY UNBLURRED'), findsWidgets);
     expect(find.text('Upgrade Tier'), findsNothing);
+  });
+
+  testWidgets('SupportFaqView uses clean contact labels without coordinates, overflow, or Brand Pass', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = AppState();
+    state.signInWithGoogle(
+      email: 'brand@test.com',
+      name: 'Rohan',
+      role: 'brand',
+      isOnboarded: true,
+      companyName: 'Peak Brew Coffee',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: SupportFaqView(appState: state),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('coordinates'), findsNothing);
+    expect(find.textContaining('Brand Access Pass'), findsNothing);
+    expect(find.textContaining('Brand Pass'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

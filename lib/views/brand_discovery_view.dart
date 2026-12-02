@@ -8,7 +8,6 @@ import '../services/web_auth_bridge.dart';
 import '../theme/app_theme.dart';
 import '../widgets/creator_media_header_carousel.dart';
 import 'omni_channel_inspector_view.dart';
-import 'paywall_modal.dart';
 
 class BrandDiscoveryView extends StatefulWidget {
   final AppState appState;
@@ -26,13 +25,12 @@ class BrandDiscoveryView extends StatefulWidget {
 
 class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
   final TextEditingController _searchController = TextEditingController();
-  bool _showGeoLocationBanner = true;
 
   @override
   void initState() {
     super.initState();
     _searchController.text = widget.appState.searchQuery;
-    // Auto-detect real browser coordinates on mount
+    // Silently pre-select regional city if location access is available
     _detectRealLocation();
   }
 
@@ -55,8 +53,8 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
   Widget build(BuildContext context) {
     final state = widget.appState;
     final filtered = state.filteredInfluencers;
-    final isSubscribed = state.brandUser.isSubscribed;
-    final isWide = MediaQuery.of(context).size.width > 900;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isWide = screenWidth > 900;
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
@@ -69,85 +67,45 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Geo-Location Banner
-              if (_showGeoLocationBanner) _buildGeoLocationBanner(),
-
-              // Hero Search Header (Apple Minimalist style)
+              // Clean Hero Header
               _buildDiscoveryHero(),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 22),
 
               // Filter Controls Bar
               _buildFilterControls(),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
 
-              // Results Count & Clean Pass Indicator
+              // Results Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
                       Text(
-                        "${filtered.length} Regional Creators Found",
+                        "${filtered.length} Creators in ${state.selectedCity}",
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: AppTheme.surfaceElevated,
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: AppTheme.borderSubtle),
                         ),
                         child: Text(
-                          state.selectedCity,
+                          state.selectedCategory,
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.appleBlue),
                         ),
-                      )
+                      ),
                     ],
-                  ),
-                  InkWell(
-                    onTap: () {
-                      PaywallModal.show(context, state, target: 'brand_unlock');
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isSubscribed
-                            ? AppTheme.appleGreen.withValues(alpha: 0.15)
-                            : AppTheme.surfaceElevated,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isSubscribed ? AppTheme.appleGreen : AppTheme.borderSubtle,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSubscribed ? Icons.check_circle : Icons.key_outlined,
-                            size: 14,
-                            color: isSubscribed ? AppTheme.appleGreen : AppTheme.appleBlue,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            isSubscribed ? "Brand Pass Active (Coordinates Unblurred)" : "Brand Access Pass",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isSubscribed ? AppTheme.appleGreen : AppTheme.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
               // Creators Grid & Split Master-Detail View
               if (filtered.isEmpty)
@@ -162,13 +120,16 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                       child: _buildCreatorsGrid(filtered, state, isSplitView: true),
                     ),
                     const SizedBox(width: 24),
-                    // Right Column (Omni-Channel Inspector): 42%
+                    // Right Column (Inspector): 42%
                     Expanded(
                       flex: 42,
-                      child: OmniChannelInspectorView(
-                        influencer: state.selectedInspectorInfluencer!,
-                        appState: state,
-                        onClose: () => state.closeInspector(),
+                      child: SizedBox(
+                        height: (MediaQuery.of(context).size.height - 150).clamp(520.0, 820.0),
+                        child: OmniChannelInspectorView(
+                          influencer: state.selectedInspectorInfluencer!,
+                          appState: state,
+                          onClose: () => state.closeInspector(),
+                        ),
                       ),
                     ),
                   ],
@@ -178,67 +139,6 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildGeoLocationBanner() {
-    final state = widget.appState;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderSubtle),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: AppTheme.appleBlue.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.location_on, color: AppTheme.appleBlue, size: 18),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(
-              children: [
-                Text(
-                  "${state.selectedCity}, Maharashtra",
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppTheme.appleGreen.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    "Geolocation Enabled",
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.appleGreen),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Flexible(
-                  child: Text(
-                    "• Auto-filtering creators in your regional market",
-                    style: TextStyle(fontSize: 12, color: Color(0xFF8E8E93)),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 16, color: AppTheme.textTertiary),
-            onPressed: () => setState(() => _showGeoLocationBanner = false),
-          )
-        ],
       ),
     );
   }
@@ -427,21 +327,39 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
       }
     }
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        crossAxisSpacing: 18,
-        mainAxisSpacing: 18,
-        childAspectRatio: isSplitView ? (screenWidth > 1280 ? 0.65 : 0.72) : 0.66,
-      ),
-      itemCount: influencers.length,
-      itemBuilder: (ctx, idx) {
-        final creator = influencers[idx];
-        final isUnlocked = state.isCreatorUnlocked(creator.id);
-        return _buildCreatorTeaserCard(creator, isUnlocked, influencers);
-      },
+    // Group cards into natural content-hugging rows so cards never have huge vertical blank voids
+    final List<Widget> rows = [];
+    for (int i = 0; i < influencers.length; i += crossAxisCount) {
+      final rowItems = influencers.skip(i).take(crossAxisCount).toList();
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (int j = 0; j < crossAxisCount; j++) ...[
+                if (j > 0) const SizedBox(width: 18),
+                Expanded(
+                  child: j < rowItems.length
+                      ? _buildCreatorTeaserCard(
+                          rowItems[j],
+                          state.isCreatorUnlocked(rowItems[j].id),
+                          influencers,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+      if (i + crossAxisCount < influencers.length) {
+        rows.add(const SizedBox(height: 18));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
     );
   }
 
@@ -462,11 +380,11 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
 
     return InkWell(
       onTap: () => handleSelectCreator(),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         decoration: BoxDecoration(
           color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelectedInInspector
                 ? AppTheme.appleBlue
@@ -497,175 +415,213 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Swipeable Multi-Platform Media Header Carousel
-              CreatorMediaHeaderCarousel(
-                influencer: creator,
-                onMediaTapped: (media) => handleSelectCreator(media: media),
-                onCardTapped: () => handleSelectCreator(),
+              // Top Media + Creator Identity
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CreatorMediaHeaderCarousel(
+                    influencer: creator,
+                    onMediaTapped: (media) => handleSelectCreator(media: media),
+                    onCardTapped: () => handleSelectCreator(),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (isBurgundy)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.royalBurgundy,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: const Text("BURGUNDY VIP", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                              )
+                            else if (isGold)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.appleGold,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: const Text("GOLD", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.black)),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: const Text("VERIFIED", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white70)),
+                              ),
+                            const Spacer(),
+                            const Icon(Icons.star, size: 13, color: AppTheme.appleGold),
+                            const SizedBox(width: 3),
+                            Text(
+                              "${creator.rating}",
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          creator.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 12, color: AppTheme.appleBlue),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                "${creator.city}, ${creator.state}",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, color: Colors.white70),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceElevated,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                creator.category,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.appleBlue),
+                              ),
+                            ),
+                            Text(
+                              "${creator.followersCount} Followers",
+                              style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+                            ),
+                          ],
+                        ),
+                        if (creator.collabs.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: creator.collabs.take(3).map((collab) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: AppTheme.borderFaint),
+                                ),
+                                child: Text(
+                                  collab,
+                                  style: const TextStyle(fontSize: 10.5, color: AppTheme.textSecondary),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
 
-              // Creator Identification & Badges
+              // Bottom Contact Block & Actions (tight, natural vertical rhythm)
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceElevated,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isUnlocked
+                              ? AppTheme.appleGreen.withValues(alpha: 0.35)
+                              : AppTheme.borderSubtle,
+                        ),
+                      ),
+                      child: isUnlocked
+                          ? _buildUnlockedContactDetails(creator)
+                          : _buildBlurredContactPreview(creator),
+                    ),
+
+                    const SizedBox(height: 10),
+
                     Row(
                       children: [
-                        if (isBurgundy)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppTheme.royalBurgundy,
-                              borderRadius: BorderRadius.circular(4),
+                        Expanded(
+                          child: SizedBox(
+                            height: 38,
+                            child: OutlinedButton(
+                              onPressed: () => handleSelectCreator(),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                backgroundColor: isSelectedInInspector ? AppTheme.appleBlue.withValues(alpha: 0.2) : Colors.transparent,
+                                side: BorderSide(
+                                  color: isSelectedInInspector ? AppTheme.appleBlue : AppTheme.borderSubtle,
+                                ),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              child: Text(
+                                isSelectedInInspector ? "Viewing" : "View Profile",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
                             ),
-                            child: const Text("BURGUNDY VIP", style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Colors.white)),
-                          )
-                        else if (isGold)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppTheme.appleGold,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text("GOLD", style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Colors.black)),
-                          )
-                        else
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text("VERIFIED", style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: Colors.white70)),
                           ),
-                        const Spacer(),
-                        const Icon(Icons.star, size: 12, color: AppTheme.appleGold),
-                        const SizedBox(width: 3),
-                        Text(
-                          "${creator.rating}",
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      creator.name,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on, size: 11, color: AppTheme.appleBlue),
-                        const SizedBox(width: 3),
-                        Text(
-                          "${creator.city}, ${creator.state}",
-                          style: const TextStyle(fontSize: 11, color: Colors.white70),
-                        ),
+                        if (!isUnlocked) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SizedBox(
+                              height: 38,
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  widget.appState.unlockDirectContact(creator.id);
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.appleBlue,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                ),
+                                child: const Text(
+                                  "Send Inquiry",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
-                ),
-              ),
-
-              // Card Body Info
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Category & Followers
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surfaceElevated,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              creator.category,
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.appleBlue),
-                            ),
-                          ),
-                          Text(
-                            "${creator.followersCount} Reach",
-                            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      // Past Collaborations chips
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: creator.collabs.take(3).map((collab) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surfaceElevated,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: AppTheme.borderFaint),
-                            ),
-                            child: Text(
-                              collab,
-                              style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-
-                      const Spacer(),
-
-                      // Clean Contact Information Preview
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceElevated,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isUnlocked
-                                ? AppTheme.appleGreen.withValues(alpha: 0.3)
-                                : AppTheme.borderSubtle,
-                          ),
-                        ),
-                        child: isUnlocked
-                            ? _buildUnlockedContactDetails(creator)
-                            : _buildBlurredContactPreview(),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // Clean action button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 38,
-                        child: ElevatedButton(
-                          onPressed: () => handleSelectCreator(),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isSelectedInInspector ? AppTheme.appleBlue : AppTheme.surfaceElevated,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            elevation: 0,
-                            side: BorderSide(
-                              color: isSelectedInInspector ? AppTheme.appleBlue : AppTheme.borderSubtle,
-                            ),
-                          ),
-                          child: Text(
-                            isWide ? (isSelectedInInspector ? "Viewing in Inspector" : "Stream & View Profile") : "View Profile",
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ],
@@ -675,35 +631,67 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
     );
   }
 
-  // Natural blurred contact preview without tacky paywall spam
-  Widget _buildBlurredContactPreview() {
+  // Natural blurred contact preview showing first initials + visible location
+  Widget _buildBlurredContactPreview(Influencer creator) {
+    final cleanPhone = creator.contactPrimary.trim();
+    final phoneVisible = cleanPhone.length >= 4 ? cleanPhone.substring(0, 4) : "+91 ";
+    final phoneRest = cleanPhone.length > 4 ? cleanPhone.substring(4) : "98231 44521";
+
+    final cleanEmail = creator.emailWork.trim();
+    final emailVisible = cleanEmail.isNotEmpty ? cleanEmail.substring(0, cleanEmail.length >= 2 ? 2 : 1) : "c";
+    final emailRest = cleanEmail.length > 2 ? cleanEmail.substring(2) : "reator@work.in";
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(Icons.contact_mail_outlined, size: 12, color: AppTheme.textTertiary),
-            SizedBox(width: 5),
+            const Row(
+              children: [
+                Icon(Icons.contact_mail_outlined, size: 12, color: AppTheme.textTertiary),
+                SizedBox(width: 5),
+                Text(
+                  "Creator Contact",
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppTheme.textTertiary),
+                ),
+              ],
+            ),
             Text(
-              "Direct Coordinates",
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.textTertiary),
+              creator.city,
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppTheme.appleBlue),
             ),
           ],
         ),
-        const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text("Phone: +91 98231 44521", style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-                Text("Email: creator.work@gmail.com", style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-                Text("Instagram: @official_creator", style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-              ],
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Text("Phone: $phoneVisible", style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+            ClipRect(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
+                child: Text(phoneRest, style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+              ),
             ),
-          ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            Text("Email: $emailVisible", style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+            Flexible(
+              child: ClipRect(
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
+                  child: Text(
+                    emailRest,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -719,15 +707,15 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
             Icon(Icons.check_circle, size: 12, color: AppTheme.appleGreen),
             SizedBox(width: 5),
             Text(
-              "Coordinates Unlocked",
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.appleGreen),
+              "Contact Unlocked",
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppTheme.appleGreen),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        Text("Phone: ${creator.contactPrimary}", style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w500)),
-        Text("Email: ${creator.emailWork}", style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w500)),
-        Text("IG: ${creator.socialLinks['ig'] ?? '@creator'}", style: const TextStyle(fontSize: 11, color: AppTheme.appleBlue, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 5),
+        Text("Phone: ${creator.contactPrimary}", maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w500)),
+        Text("Email: ${creator.emailWork}", maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w500)),
+        Text("IG: ${creator.socialLinks['ig'] ?? '@creator'}", maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: AppTheme.appleBlue, fontWeight: FontWeight.w500)),
       ],
     );
   }

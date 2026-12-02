@@ -202,7 +202,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         backgroundColor: AppTheme.appleGreen,
-        content: Text("Portfolio saved to Supabase (users_influencer) & published live!", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+        content: Text("Creator profile published live!", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -249,7 +249,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
               ),
               const SizedBox(height: 10),
               Text(
-                "Your profile '${creator.name}' is actively discoverable by brands across ${creator.city} and India. All portfolio imagery is securely saved in Supabase Storage. You are ready to receive real-time brand inquiry alerts!",
+                "Your profile '${creator.name}' is actively discoverable by brands across ${creator.city} and India. You are ready to receive real-time brand inquiry alerts!",
                 style: const TextStyle(fontSize: 13, color: Color(0xFF8E8E93), height: 1.5),
                 textAlign: TextAlign.center,
               ),
@@ -615,9 +615,9 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("Contact Coordinates", style: Theme.of(context).textTheme.headlineMedium),
+        Text("Contact Details", style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 6),
-        const Text("Direct phone, WhatsApp and work email coordinates where verified brands will reach out to you.", style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+        const Text("Phone, WhatsApp, and work email where verified brands will reach out to you.", style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
         const SizedBox(height: 24),
         Row(
           children: [
