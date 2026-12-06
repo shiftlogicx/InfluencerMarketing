@@ -33,6 +33,22 @@ class GeoLocationResult {
   });
 }
 
+class SocialOAuthResult {
+  final bool isSuccess;
+  final String accessToken;
+  final String code;
+  final String email;
+  final String? errorMessage;
+
+  SocialOAuthResult({
+    required this.isSuccess,
+    this.accessToken = "",
+    this.code = "",
+    this.email = "",
+    this.errorMessage,
+  });
+}
+
 class WebAuthBridge {
   static Future<GoogleAuthResult> triggerGoogleSignIn() {
     return triggerGoogleSignInImpl();
@@ -40,5 +56,17 @@ class WebAuthBridge {
 
   static Future<GeoLocationResult> getCurrentCoordinates() {
     return getCurrentCoordinatesImpl();
+  }
+
+  static Future<SocialOAuthResult> triggerYouTubeChannelOAuth() {
+    return triggerYouTubeChannelOAuthImpl();
+  }
+
+  static Future<SocialOAuthResult> triggerSocialOAuthPopup(String authUrl) {
+    return triggerSocialOAuthPopupImpl(authUrl);
+  }
+
+  static void openExternalUrl(String url) {
+    openExternalUrlImpl(url);
   }
 }

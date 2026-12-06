@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:influncermarketing/models/influencer.dart';
 import 'package:influncermarketing/models/platform_media.dart';
 import 'package:influncermarketing/services/social_sync_service.dart';
+import 'package:influncermarketing/services/supabase_service.dart';
 
 void main() {
   const sampleCreator = Influencer(
@@ -106,6 +107,33 @@ void main() {
       expect(updatedCreator.topInstagramReel!.externalId, 'CUSTOMREEL99');
       expect(updatedCreator.topYouTubeVideo, isNotNull);
       expect(updatedCreator.topFacebookPost, isNotNull);
+    });
+
+    test('validates verification code, verified status, and unique handle normalization', () {
+      expect(sampleCreator.isChannelVerified, isFalse);
+      expect(sampleCreator.verificationCode, startsWith('PULSE-'));
+
+      final verified = sampleCreator.copyWith(
+        socialLinks: {
+          ...sampleCreator.socialLinks,
+          'verified_yt': 'oauth',
+        },
+      );
+      expect(verified.isChannelVerified, isTrue);
+      expect(verified.verificationMethodFor(SocialPlatform.youtube), 'oauth');
+
+      expect(
+        SupabaseService.normalizeSocialHandle('https://instagram.com/AanyaBites/?igsh=123'),
+        'aanyabites',
+      );
+      expect(
+        SupabaseService.normalizeSocialHandle('https://youtube.com/@RohanTechPune/'),
+        'rohantechpune',
+      );
+      expect(
+        SupabaseService.normalizeSocialHandle('https://instagram.com/creator'),
+        '',
+      );
     });
   });
 }

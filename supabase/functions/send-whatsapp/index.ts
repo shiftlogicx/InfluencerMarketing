@@ -7,9 +7,10 @@ const corsHeaders = {
 };
 
 interface WhatsAppPayload {
-  event: "welcome" | "profile_view";
+  event: "welcome" | "profile_view" | "otp";
   recipient_phone: string;
   recipient_name?: string;
+  otp_code?: string;
   role?: "brand" | "influencer";
   business_name?: string;
   influencer_tier?: "free" | "gold" | "burgundy";
@@ -35,6 +36,11 @@ function formatTwilioWhatsAppAddress(raw: string): string {
 }
 
 function buildMessageBody(payload: WhatsAppPayload): string {
+  if (payload.event === "otp") {
+    const code = (payload.otp_code || "").trim() || "000000";
+    return `Your influencer.io signup verification code is ${code}. Valid for 10 minutes. Never share this code with anyone.`;
+  }
+
   if (payload.event === "welcome") {
     const name = (payload.recipient_name || "").trim() || "there";
     if (payload.role === "brand") {

@@ -170,6 +170,12 @@ ADD COLUMN IF NOT EXISTS facebook_followers TEXT DEFAULT '30K';
 ALTER TABLE public.users_influencer 
 ADD COLUMN IF NOT EXISTS twitter_followers TEXT DEFAULT '25K';
 
+ALTER TABLE public.users_influencer
+ADD COLUMN IF NOT EXISTS verification_code TEXT DEFAULT '';
+
+ALTER TABLE public.users_influencer
+ADD COLUMN IF NOT EXISTS verified_platforms JSONB DEFAULT '{}'::jsonb;
+
 -- ==============================================================================
 -- SCHEDULED AUTO-SYNC CRON TRIGGER (Runs sync-creator-feeds Edge Function Daily)
 -- Requires pg_cron and pg_net extensions enabled in Supabase Database > Extensions

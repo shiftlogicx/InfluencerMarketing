@@ -1,9 +1,13 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/influencer.dart';
+import '../models/platform_media.dart';
 import '../services/app_state.dart';
 import '../services/mock_data.dart';
 import '../services/social_sync_service.dart';
+import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/channel_verification_card.dart';
 import 'paywall_modal.dart';
 
 class InfluencerOnboardingWizard extends StatefulWidget {
@@ -28,11 +32,23 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
   late String _selectedCity;
   late String _selectedState;
 
-  // Contact
+  // Contact & Signup Verification
   late TextEditingController _phonePrimaryController;
   late TextEditingController _phoneSecondaryController;
   late TextEditingController _emailPersonalController;
   late TextEditingController _emailWorkController;
+  final TextEditingController _otpController = TextEditingController();
+  bool _isPhoneVerified = false;
+  bool _isSendingOtp = false;
+  String? _pendingOtpCode;
+  String? _otpStatusMessage;
+  bool _otpStatusIsError = false;
+  bool _isCheckingHandles = false;
+
+  // Channel Verification State (Bio-Code / OAuth)
+  final Map<SocialPlatform, String> _verifiedMethods = {};
+  late String _verificationCode;
+  String? _verifiedYoutubeSubs;
 
   // Social Links
   late TextEditingController _igController;
@@ -101,6 +117,13 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     _featuredFbController = TextEditingController(text: creator.socialLinks['featured_fb'] ?? "");
     _featuredXController = TextEditingController(text: creator.socialLinks['featured_x'] ?? "");
 
+    _isPhoneVerified = creator.socialLinks['verified_phone'] == 'true';
+    _verificationCode = creator.verificationCode;
+    for (final platform in SocialPlatform.values) {
+      final m = creator.verificationMethodFor(platform);
+      if (m != null) _verifiedMethods[platform] = m;
+    }
+
     _category = creator.category;
     _priceController = TextEditingController(text: creator.pricePerReel.toInt().toString());
     _collabs = List.from(creator.collabs);
@@ -128,6 +151,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     _featuredLiController.dispose();
     _featuredFbController.dispose();
     _featuredXController.dispose();
+    _otpController.dispose();
     _priceController.dispose();
     _collabInputController.dispose();
     super.dispose();
@@ -174,6 +198,104 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     });
   }
 
+  Future<void> _sendWhatsAppOtp() async {
+    final phoneDigits = _phonePrimaryController.text.replaceAll(RegExp(r'\D'), '');
+    if (phoneDigits.length < 10) {
+      setState(() {
+        _otpStatusMessage = "Enter a valid 10-digit WhatsApp number first.";
+        _otpStatusIsError = true;
+      });
+      return;
+    }
+
+    final generatedOtp = (100000 + Random.secure().nextInt(900000)).toString();
+    setState(() {
+      _isSendingOtp = true;
+      _otpStatusMessage = null;
+    });
+
+    final res = await SupabaseService.sendPhoneOtpViaWhatsApp(
+      phone: _phonePrimaryController.text.trim(),
+      otpCode: generatedOtp,
+    );
+
+    if (!mounted) return;
+    if (res['ok'] == true) {
+      setState(() {
+        _isSendingOtp = false;
+        _pendingOtpCode = generatedOtp;
+        _otpStatusMessage = "OTP dispatched to your WhatsApp! Enter the 6-digit code below.";
+        _otpStatusIsError = false;
+      });
+    } else {
+      setState(() {
+        _isSendingOtp = false;
+        _pendingOtpCode = null;
+        _otpStatusMessage = res['status'] == 'not_configured'
+            ? "WhatsApp OTP API secrets are not configured on Supabase yet; your number will still be saved."
+            : (res['message']?.toString() ?? "Could not send WhatsApp OTP.");
+        _otpStatusIsError = true;
+      });
+    }
+  }
+
+  void _confirmPhoneOtp() {
+    final entered = _otpController.text.trim();
+    if (_pendingOtpCode != null && entered == _pendingOtpCode) {
+      setState(() {
+        _isPhoneVerified = true;
+        _pendingOtpCode = null;
+        _otpStatusMessage = "Phone number verified via WhatsApp OTP!";
+        _otpStatusIsError = false;
+      });
+    } else {
+      setState(() {
+        _otpStatusMessage = "Incorrect OTP code. Please check your WhatsApp message and try again.";
+        _otpStatusIsError = true;
+      });
+    }
+  }
+
+  Influencer _buildCurrentDraftInfluencer() {
+    final active = widget.appState.activeInfluencer;
+    final socialMap = <String, String>{
+      "ig": _igController.text.trim(),
+      "yt": _ytController.text.trim(),
+      "li": _liController.text.trim(),
+      "fb": _fbController.text.trim(),
+      "tg": _tgController.text.trim(),
+      "snap": _snapController.text.trim(),
+      "x": _xController.text.trim(),
+      "verification_code": _verificationCode,
+      if (_isPhoneVerified) "verified_phone": "true",
+      for (final entry in _verifiedMethods.entries)
+        "verified_${Influencer.socialKeyFor(entry.key)}": entry.value,
+      if (_featuredIgController.text.trim().isNotEmpty) "featured_ig": _featuredIgController.text.trim(),
+      if (_featuredYtController.text.trim().isNotEmpty) "featured_yt": _featuredYtController.text.trim(),
+      if (_featuredLiController.text.trim().isNotEmpty) "featured_li": _featuredLiController.text.trim(),
+      if (_featuredFbController.text.trim().isNotEmpty) "featured_fb": _featuredFbController.text.trim(),
+      if (_featuredXController.text.trim().isNotEmpty) "featured_x": _featuredXController.text.trim(),
+    };
+
+    return active.copyWith(
+      name: _nameController.text.trim().isEmpty ? "Verified Creator" : _nameController.text.trim(),
+      age: int.tryParse(_ageController.text) ?? 24,
+      address: _addressController.text,
+      city: _selectedCity,
+      state: _selectedState,
+      contactPrimary: _phonePrimaryController.text,
+      contactSecondary: _phoneSecondaryController.text,
+      emailPersonal: _emailPersonalController.text,
+      emailWork: _emailWorkController.text,
+      socialLinks: socialMap,
+      youtubeSubs: _verifiedYoutubeSubs ?? active.youtubeSubs,
+      collabs: List.from(_collabs),
+      category: _category,
+      pricePerReel: double.tryParse(_priceController.text) ?? 2200.0,
+      portfolioImages: List.from(_portfolioImages),
+    );
+  }
+
   void _saveAndPublishProfile() async {
     final phoneDigits = _phonePrimaryController.text.replaceAll(RegExp(r'\D'), '');
     if (phoneDigits.length < 10) {
@@ -189,41 +311,32 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
       return;
     }
 
-    final name = _nameController.text.trim().isEmpty ? "Verified Creator" : _nameController.text.trim();
-    final price = double.tryParse(_priceController.text) ?? 2200.0;
-    final age = int.tryParse(_ageController.text) ?? 24;
+    if (_isCheckingHandles) return;
+    setState(() => _isCheckingHandles = true);
 
-    final socialMap = <String, String>{
-      "ig": _igController.text.trim(),
-      "yt": _ytController.text.trim(),
-      "li": _liController.text.trim(),
-      "fb": _fbController.text.trim(),
-      "tg": _tgController.text.trim(),
-      "snap": _snapController.text.trim(),
-      "x": _xController.text.trim(),
-      if (_featuredIgController.text.trim().isNotEmpty) "featured_ig": _featuredIgController.text.trim(),
-      if (_featuredYtController.text.trim().isNotEmpty) "featured_yt": _featuredYtController.text.trim(),
-      if (_featuredLiController.text.trim().isNotEmpty) "featured_li": _featuredLiController.text.trim(),
-      if (_featuredFbController.text.trim().isNotEmpty) "featured_fb": _featuredFbController.text.trim(),
-      if (_featuredXController.text.trim().isNotEmpty) "featured_x": _featuredXController.text.trim(),
-    };
-
-    final draftUpdated = widget.appState.activeInfluencer.copyWith(
-      name: name,
-      age: age,
-      address: _addressController.text,
-      city: _selectedCity,
-      state: _selectedState,
-      contactPrimary: _phonePrimaryController.text,
-      contactSecondary: _phoneSecondaryController.text,
-      emailPersonal: _emailPersonalController.text,
-      emailWork: _emailWorkController.text,
-      socialLinks: socialMap,
-      collabs: List.from(_collabs),
-      category: _category,
-      pricePerReel: price,
-      portfolioImages: List.from(_portfolioImages),
+    final draftUpdated = _buildCurrentDraftInfluencer();
+    final duplicateError = await SupabaseService.findClaimedSocialHandle(
+      socialLinks: draftUpdated.socialLinks,
+      currentInfluencerId: draftUpdated.id,
+      localInfluencers: widget.appState.influencers,
     );
+
+    if (!mounted) return;
+    setState(() => _isCheckingHandles = false);
+
+    if (duplicateError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppTheme.appleOrange,
+          duration: const Duration(seconds: 5),
+          content: Text(
+            duplicateError,
+            style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      return;
+    }
 
     final updated = draftUpdated.copyWith(
       mediaFeed: SocialSyncService.buildMediaFeedForCreator(draftUpdated),
@@ -239,9 +352,14 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppTheme.appleGreen,
-        content: Text("Creator profile published live!", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+      SnackBar(
+        backgroundColor: updated.isChannelVerified ? AppTheme.appleGreen : AppTheme.appleBlue,
+        content: Text(
+          updated.isChannelVerified
+              ? "Verified Creator profile published to top feed!"
+              : "Profile published! Complete Bio-Code or OAuth verification to unlock the Verified Badge.",
+          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
@@ -291,6 +409,46 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
                 "Your profile '${creator.name}' is actively discoverable by brands across ${creator.city} and India. You are ready to receive real-time brand inquiry alerts!",
                 style: const TextStyle(fontSize: 13, color: Color(0xFF8E8E93), height: 1.5),
                 textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: (creator.isChannelVerified ? AppTheme.appleGreen : AppTheme.appleGold).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: (creator.isChannelVerified ? AppTheme.appleGreen : AppTheme.appleGold).withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      creator.isChannelVerified ? Icons.verified : Icons.shield_outlined,
+                      size: 20,
+                      color: creator.isChannelVerified ? AppTheme.appleGreen : AppTheme.appleGold,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        creator.isChannelVerified
+                            ? "Verified Badge Active (${creator.verifiedPlatforms.map((p) => p.displayName).join(', ')}): Ranked in top Paid/Gold feeds."
+                            : "Verified Badge Pending: Verify 1 channel via Bio-Code (${creator.verificationCode}) or OAuth to rank in top Paid/Gold feeds.",
+                        style: const TextStyle(fontSize: 12, color: Colors.white70),
+                      ),
+                    ),
+                    if (!creator.isChannelVerified)
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _showOnboardedSuccess = false;
+                            _activeSection = 2;
+                          });
+                        },
+                        child: const Text("Verify Now", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.appleGold)),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: 28),
               SizedBox(
@@ -663,9 +821,18 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
             Expanded(
               child: TextFormField(
                 controller: _phonePrimaryController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: "Primary Phone / WhatsApp",
-                  prefixIcon: Icon(Icons.phone_iphone, size: 18),
+                  prefixIcon: const Icon(Icons.phone_iphone, size: 18),
+                  suffixIcon: _isPhoneVerified
+                      ? const Icon(Icons.verified, color: AppTheme.appleGreen, size: 18)
+                      : TextButton(
+                          onPressed: _isSendingOtp ? null : _sendWhatsAppOtp,
+                          child: Text(
+                            _isSendingOtp ? "Sending..." : "Verify OTP",
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.appleBlue),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -681,6 +848,43 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
             ),
           ],
         ),
+        if (_pendingOtpCode != null && !_isPhoneVerified) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _otpController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: "Enter 6-digit WhatsApp OTP",
+                    prefixIcon: Icon(Icons.lock_outline, size: 18),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton(
+                onPressed: _confirmPhoneOtp,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.appleGreen,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                ),
+                child: const Text("Confirm OTP", style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ],
+        if (_otpStatusMessage != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _otpStatusMessage!,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: _otpStatusIsError ? AppTheme.appleOrange : AppTheme.appleGreen,
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Row(
           children: [
@@ -697,9 +901,16 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
             Expanded(
               child: TextFormField(
                 controller: _emailWorkController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: "Work / Collaboration Email",
-                  prefixIcon: Icon(Icons.business_center_outlined, size: 18),
+                  prefixIcon: const Icon(Icons.business_center_outlined, size: 18),
+                  suffixIcon: widget.appState.userEmail.isNotEmpty &&
+                          widget.appState.userEmail.toLowerCase() == _emailWorkController.text.trim().toLowerCase()
+                      ? const Tooltip(
+                          message: "Verified via Google SSO",
+                          child: Icon(Icons.verified, color: AppTheme.appleGreen, size: 18),
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -857,6 +1068,32 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 20),
+        ChannelVerificationCard(
+          creator: _buildCurrentDraftInfluencer(),
+          profileControllers: {
+            SocialPlatform.instagram: _igController,
+            SocialPlatform.youtube: _ytController,
+            SocialPlatform.linkedin: _liController,
+            SocialPlatform.facebook: _fbController,
+            SocialPlatform.twitter: _xController,
+          },
+          onVerified: (platform, method, resolvedUrl, resolvedFollowers) {
+            setState(() {
+              _verifiedMethods[platform] = method;
+              if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
+                if (platform == SocialPlatform.youtube) _ytController.text = resolvedUrl;
+                if (platform == SocialPlatform.instagram) _igController.text = resolvedUrl;
+                if (platform == SocialPlatform.facebook) _fbController.text = resolvedUrl;
+                if (platform == SocialPlatform.linkedin) _liController.text = resolvedUrl;
+                if (platform == SocialPlatform.twitter) _xController.text = resolvedUrl;
+              }
+              if (platform == SocialPlatform.youtube && resolvedFollowers != null) {
+                _verifiedYoutubeSubs = resolvedFollowers;
+              }
+            });
+          },
         ),
       ],
     );

@@ -263,6 +263,12 @@ class AppState extends ChangeNotifier {
       return matchesCategory && matchesCity && matchesPrice && matchesSearch;
     }).toList()
       ..sort((a, b) {
+        // Gate top Paid/Gold/Burgundy showcase on verified channel ownership
+        final aVerifiedTier = a.isChannelVerified ? (a.isBurgundy ? 3 : (a.isGold ? 2 : 1)) : 0;
+        final bVerifiedTier = b.isChannelVerified ? (b.isBurgundy ? 3 : (b.isGold ? 2 : 1)) : 0;
+        if (aVerifiedTier != bVerifiedTier) {
+          return bVerifiedTier.compareTo(aVerifiedTier);
+        }
         if (a.isBurgundy && !b.isBurgundy) return -1;
         if (!a.isBurgundy && b.isBurgundy) return 1;
         if (a.isGold && !b.isGold) return -1;

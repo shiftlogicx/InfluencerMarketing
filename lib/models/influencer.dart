@@ -67,6 +67,41 @@ class Influencer {
   bool get isBurgundy => membershipTier == "burgundy";
   bool get isPremium => isGold || isBurgundy;
 
+  static String socialKeyFor(SocialPlatform platform) {
+    switch (platform) {
+      case SocialPlatform.instagram:
+        return 'ig';
+      case SocialPlatform.youtube:
+        return 'yt';
+      case SocialPlatform.linkedin:
+        return 'li';
+      case SocialPlatform.facebook:
+        return 'fb';
+      case SocialPlatform.twitter:
+        return 'x';
+    }
+  }
+
+  /// Unique 1-time bio verification code for proving social handle ownership.
+  String get verificationCode {
+    final saved = socialLinks['verification_code']?.trim() ?? '';
+    if (saved.isNotEmpty) return saved;
+    final codeHex = (id.hashCode.abs() % 0xFFFF).toRadixString(16).toUpperCase().padLeft(4, '0');
+    return 'PULSE-$codeHex';
+  }
+
+  String? verificationMethodFor(SocialPlatform platform) {
+    final val = socialLinks['verified_${socialKeyFor(platform)}']?.trim() ?? '';
+    return val.isEmpty ? null : val;
+  }
+
+  bool isPlatformVerified(SocialPlatform platform) => verificationMethodFor(platform) != null;
+
+  bool get isChannelVerified => SocialPlatform.values.any(isPlatformVerified);
+
+  List<SocialPlatform> get verifiedPlatforms =>
+      SocialPlatform.values.where(isPlatformVerified).toList();
+
   PlatformMedia? _topMediaFor(SocialPlatform platform) {
     try {
       return mediaFeed.firstWhere(

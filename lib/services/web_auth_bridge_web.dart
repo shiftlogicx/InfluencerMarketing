@@ -89,3 +89,86 @@ Future<GeoLocationResult> getCurrentCoordinatesImpl() async {
 
   return completer.future;
 }
+
+Future<SocialOAuthResult> triggerYouTubeChannelOAuthImpl() async {
+  final completer = Completer<SocialOAuthResult>();
+  final callbackName = "ytOAuthCb_${DateTime.now().millisecondsSinceEpoch}";
+
+  js.context[callbackName] = (String jsonStr) {
+    try {
+      final Map<String, dynamic> data = jsonDecode(jsonStr);
+      if (data['status'] == 'success') {
+        completer.complete(
+          SocialOAuthResult(
+            isSuccess: true,
+            accessToken: data['accessToken']?.toString() ?? "",
+            email: data['email']?.toString() ?? "",
+          ),
+        );
+      } else {
+        completer.complete(
+          SocialOAuthResult(
+            isSuccess: false,
+            errorMessage: data['message']?.toString() ?? "YouTube OAuth cancelled.",
+          ),
+        );
+      }
+    } catch (e) {
+      completer.complete(SocialOAuthResult(isSuccess: false, errorMessage: e.toString()));
+    } finally {
+      js.context.deleteProperty(callbackName);
+    }
+  };
+
+  try {
+    js.context.callMethod('triggerYouTubeChannelOAuth', [callbackName]);
+  } catch (e) {
+    completer.complete(SocialOAuthResult(isSuccess: false, errorMessage: "Failed to invoke YouTube OAuth: $e"));
+  }
+
+  return completer.future;
+}
+
+Future<SocialOAuthResult> triggerSocialOAuthPopupImpl(String authUrl) async {
+  final completer = Completer<SocialOAuthResult>();
+  final callbackName = "socialOAuthCb_${DateTime.now().millisecondsSinceEpoch}";
+
+  js.context[callbackName] = (String jsonStr) {
+    try {
+      final Map<String, dynamic> data = jsonDecode(jsonStr);
+      if (data['status'] == 'success') {
+        completer.complete(
+          SocialOAuthResult(
+            isSuccess: true,
+            code: data['code']?.toString() ?? "",
+          ),
+        );
+      } else {
+        completer.complete(
+          SocialOAuthResult(
+            isSuccess: false,
+            errorMessage: data['message']?.toString() ?? "Social OAuth cancelled.",
+          ),
+        );
+      }
+    } catch (e) {
+      completer.complete(SocialOAuthResult(isSuccess: false, errorMessage: e.toString()));
+    } finally {
+      js.context.deleteProperty(callbackName);
+    }
+  };
+
+  try {
+    js.context.callMethod('triggerSocialOAuthPopup', [authUrl, callbackName]);
+  } catch (e) {
+    completer.complete(SocialOAuthResult(isSuccess: false, errorMessage: "Failed to open OAuth popup: $e"));
+  }
+
+  return completer.future;
+}
+
+void openExternalUrlImpl(String url) {
+  try {
+    js.context.callMethod('open', [url, '_blank']);
+  } catch (_) {}
+}

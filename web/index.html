@@ -141,6 +141,94 @@
       });
     };
 
+    // YouTube Channel OAuth (GoogleAuthProvider with youtube.readonly scope)
+    window.triggerYouTubeChannelOAuth = function(callbackName) {
+      if (typeof firebase === 'undefined' || !firebase.auth) {
+        if (window[callbackName]) {
+          window[callbackName](JSON.stringify({ status: "error", message: "Firebase SDK unavailable." }));
+        }
+        return;
+      }
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.addScope('https://www.googleapis.com/auth/youtube.readonly');
+      provider.setCustomParameters({ prompt: 'consent select_account' });
+      firebase.auth().signInWithPopup(provider).then(function(result) {
+        var credential = result.credential;
+        var accessToken = credential ? (credential.accessToken || "") : "";
+        var user = result.user || {};
+        if (window[callbackName]) {
+          window[callbackName](JSON.stringify({
+            status: accessToken ? "success" : "error",
+            accessToken: accessToken,
+            email: user.email || "",
+            uid: user.uid || "",
+            message: accessToken ? "" : "Google did not return a YouTube OAuth access token."
+          }));
+        }
+      }).catch(function(error) {
+        if (window[callbackName]) {
+          window[callbackName](JSON.stringify({
+            status: "error",
+            code: error.code,
+            message: error.message
+          }));
+        }
+      });
+    };
+
+    // Generic OAuth Code Popup Bridge (Meta IG/FB, LinkedIn)
+    window.triggerSocialOAuthPopup = function(authUrl, callbackName) {
+      try {
+        var popup = window.open(authUrl, 'influencer_social_oauth', 'width=560,height=680');
+        if (!popup) {
+          if (window[callbackName]) {
+            window[callbackName](JSON.stringify({ status: "error", message: "Popup blocked by browser. Allow popups to connect." }));
+          }
+          return;
+        }
+        var done = false;
+        var finish = function(payload) {
+          if (done) return;
+          done = true;
+          clearInterval(pollTimer);
+          window.removeEventListener('message', onMsg);
+          try { popup.close(); } catch (_) {}
+          if (window[callbackName]) window[callbackName](JSON.stringify(payload));
+        };
+        var onMsg = function(event) {
+          if (event.origin !== window.location.origin) return;
+          if (event.data && event.data.type === 'social_oauth_callback') {
+            finish(event.data);
+          }
+        };
+        window.addEventListener('message', onMsg);
+        var pollTimer = setInterval(function() {
+          try {
+            if (popup.closed) {
+              finish({ status: "error", message: "OAuth window was closed before completing authorization." });
+              return;
+            }
+            if (popup.location && popup.location.origin === window.location.origin) {
+              var params = new URLSearchParams(popup.location.search);
+              var code = params.get('code');
+              var err = params.get('error_description') || params.get('error');
+              if (code) {
+                finish({ status: "success", code: code });
+              } else if (err) {
+                finish({ status: "error", message: err });
+              }
+            }
+          } catch (_) {
+            // Cross-origin while user is still on provider login screen
+          }
+        }, 400);
+      } catch (err) {
+        if (window[callbackName]) {
+          window[callbackName](JSON.stringify({ status: "error", message: err.toString() }));
+        }
+      }
+    };
+
     // Razorpay Checkout Modal
     window.openRazorpayModal = function(optionsJsonStr, callbackName) {
       try {

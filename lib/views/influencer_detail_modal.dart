@@ -121,6 +121,13 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (creator.isChannelVerified) ...[
+                              const SizedBox(width: 6),
+                              const Tooltip(
+                                message: "Channel ownership verified",
+                                child: Icon(Icons.verified, size: 16, color: AppTheme.appleGreen),
+                              ),
+                            ],
                             const SizedBox(width: 8),
                             if (isBurgundy)
                               Container(
@@ -765,7 +772,11 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
         _buildDirectContactItem(context, "Work / Agency Email", creator.emailWork, Icons.business_center_outlined),
         _buildDirectContactItem(context, "Personal Email", creator.emailPersonal, Icons.email_outlined),
 
-        if (creator.socialLinks.entries.any((e) => !e.key.startsWith('featured_') && e.value.trim().isNotEmpty)) ...[
+        if (creator.socialLinks.entries.any((e) =>
+            !e.key.startsWith('featured_') &&
+            !e.key.startsWith('verified_') &&
+            e.key != 'verification_code' &&
+            e.value.trim().isNotEmpty)) ...[
           const SizedBox(height: 8),
           const Divider(color: AppTheme.borderSubtle, height: 1),
           const SizedBox(height: 8),
@@ -773,7 +784,11 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
             spacing: 8,
             runSpacing: 8,
             children: creator.socialLinks.entries
-                .where((entry) => !entry.key.startsWith('featured_') && entry.value.trim().isNotEmpty)
+                .where((entry) =>
+                    !entry.key.startsWith('featured_') &&
+                    !entry.key.startsWith('verified_') &&
+                    entry.key != 'verification_code' &&
+                    entry.value.trim().isNotEmpty)
                 .map((entry) {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

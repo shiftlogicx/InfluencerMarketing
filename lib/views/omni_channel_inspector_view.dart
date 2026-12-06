@@ -215,6 +215,13 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (creator.isChannelVerified) ...[
+                      const SizedBox(width: 5),
+                      const Tooltip(
+                        message: "Channel ownership verified via Bio Code or OAuth",
+                        child: Icon(Icons.verified, size: 14, color: AppTheme.appleGreen),
+                      ),
+                    ],
                     const SizedBox(width: 6),
                     if (creator.isBurgundy)
                       Container(

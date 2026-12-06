@@ -455,15 +455,30 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                                 ),
                                 child: const Text("GOLD", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.black)),
                               )
+                            else if (creator.isChannelVerified)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.appleGreen.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(color: AppTheme.appleGreen.withValues(alpha: 0.5)),
+                                ),
+                                child: const Text("✓ VERIFIED", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.appleGreen)),
+                              )
                             else
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                 decoration: BoxDecoration(
                                   color: Colors.black54,
                                   borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(color: Colors.white24),
                                 ),
-                                child: const Text("VERIFIED", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white70)),
+                                child: const Text("PENDING", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white60)),
                               ),
+                            if (creator.isChannelVerified && (isBurgundy || isGold)) ...[
+                              const SizedBox(width: 5),
+                              const Icon(Icons.verified, size: 14, color: AppTheme.appleGreen),
+                            ],
                             const Spacer(),
                             const Icon(Icons.star, size: 13, color: AppTheme.appleGold),
                             const SizedBox(width: 3),

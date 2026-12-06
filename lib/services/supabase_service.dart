@@ -247,6 +247,98 @@ class SupabaseService {
     }
   }
 
+  /// Normalizes a social profile URL or @handle into a lowercase handle key for duplicate checking.
+  static String normalizeSocialHandle(String raw) {
+    final cleaned = raw.trim().toLowerCase().split('?').first.split('#').first;
+    if (cleaned.isEmpty) return '';
+    final segments = cleaned.split('/').where((s) => s.isNotEmpty).toList();
+    if (segments.isEmpty) return '';
+    String handle = segments.last;
+    if (handle.startsWith('@')) handle = handle.substring(1);
+    if (handle == 'creator' || handle == 'yourhandle' || handle == 'feed') return '';
+    return handle;
+  }
+
+  /// Checks both local list and Supabase `users_influencer` for another creator claiming the same handle.
+  static Future<String?> findClaimedSocialHandle({
+    required Map<String, String> socialLinks,
+    required String currentInfluencerId,
+    required List<Influencer> localInfluencers,
+  }) async {
+    const checkedKeys = {'ig': 'Instagram', 'yt': 'YouTube'};
+    final targetHandles = <String, String>{};
+    for (final entry in checkedKeys.entries) {
+      final norm = normalizeSocialHandle(socialLinks[entry.key] ?? '');
+      if (norm.isNotEmpty) targetHandles[entry.key] = norm;
+    }
+    if (targetHandles.isEmpty) return null;
+
+    // 1. Check in-memory creators
+    for (final other in localInfluencers) {
+      if (other.id == currentInfluencerId) continue;
+      for (final entry in targetHandles.entries) {
+        final otherNorm = normalizeSocialHandle(other.socialLinks[entry.key] ?? '');
+        if (otherNorm.isNotEmpty && otherNorm == entry.value) {
+          return "${checkedKeys[entry.key]} handle '@${entry.value}' is already claimed by ${other.name}.";
+        }
+      }
+    }
+
+    // 2. Check remote Supabase users_influencer rows
+    try {
+      final res = await http.get(
+        Uri.parse("$url/rest/v1/users_influencer?select=id,name,social_links"),
+        headers: _headers,
+      );
+      if (res.statusCode == 200) {
+        final List<dynamic> rows = jsonDecode(res.body);
+        for (final row in rows) {
+          final rowId = row['id']?.toString() ?? '';
+          if (rowId == currentInfluencerId) continue;
+          final rowSocial = row['social_links'];
+          if (rowSocial is Map) {
+            for (final entry in targetHandles.entries) {
+              final otherNorm = normalizeSocialHandle(rowSocial[entry.key]?.toString() ?? '');
+              if (otherNorm.isNotEmpty && otherNorm == entry.value) {
+                final ownerName = row['name']?.toString() ?? 'another creator';
+                return "${checkedKeys[entry.key]} handle '@${entry.value}' is already claimed by $ownerName.";
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  /// Dispatches a real 6-digit phone verification OTP via the WhatsApp Edge Function.
+  static Future<Map<String, dynamic>> sendPhoneOtpViaWhatsApp({
+    required String phone,
+    required String otpCode,
+  }) async {
+    try {
+      final res = await http.post(
+        Uri.parse("$url/functions/v1/send-whatsapp"),
+        headers: _headers,
+        body: jsonEncode({
+          "event": "otp",
+          "recipient_phone": phone,
+          "otp_code": otpCode,
+        }),
+      );
+      final Map<String, dynamic> body =
+          res.body.isNotEmpty ? (jsonDecode(res.body) as Map<String, dynamic>) : {};
+      return {
+        "ok": res.statusCode == 200 && body["status"] == "sent",
+        "http_status": res.statusCode,
+        ...body,
+      };
+    } catch (e) {
+      return {"ok": false, "status": "network_error", "message": e.toString()};
+    }
+  }
+
   // -------------------------------------------------------------
   // BRANDS: users_brand table
   // -------------------------------------------------------------

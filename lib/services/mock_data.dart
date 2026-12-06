@@ -5,6 +5,10 @@ class MockData {
   static List<Influencer> get initialInfluencers {
     return _rawInfluencers.map((inf) {
       return inf.copyWith(
+        socialLinks: {
+          ...inf.socialLinks,
+          'verified_ig': 'oauth',
+        },
         mediaFeed: SocialSyncService.generateDefaultMediaForCreator(inf),
         lastSyncedAt: DateTime.now().subtract(Duration(hours: (inf.name.hashCode % 12).abs() + 1)),
       );
