@@ -179,6 +179,8 @@ class UniversalMediaThumbnail extends StatelessWidget {
         return const Color(0xFFFF0000).withValues(alpha: 0.6);
       case SocialPlatform.linkedin:
         return const Color(0xFF0077B5).withValues(alpha: 0.6);
+      case SocialPlatform.facebook:
+        return const Color(0xFF1877F2).withValues(alpha: 0.6);
       case SocialPlatform.twitter:
         return Colors.white38;
     }

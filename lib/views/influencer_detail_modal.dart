@@ -341,6 +341,8 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
           Container(width: 1, height: 22, color: AppTheme.borderSubtle),
           _buildMetricPill("💼 LinkedIn", creator.linkedinConnections, const Color(0xFF0077B5)),
           Container(width: 1, height: 22, color: AppTheme.borderSubtle),
+          _buildMetricPill("📘 Facebook", creator.facebookFollowers, const Color(0xFF1877F2)),
+          Container(width: 1, height: 22, color: AppTheme.borderSubtle),
           _buildMetricPill("𝕏 Twitter", creator.twitterFollowers, Colors.white),
         ],
       ),
@@ -375,6 +377,8 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
           _buildFilterChip(SocialPlatform.youtube, "▶️ Shorts"),
           const SizedBox(width: 6),
           _buildFilterChip(SocialPlatform.linkedin, "💼 LinkedIn"),
+          const SizedBox(width: 6),
+          _buildFilterChip(SocialPlatform.facebook, "📘 Facebook"),
           const SizedBox(width: 6),
           _buildFilterChip(SocialPlatform.twitter, "𝕏 Twitter"),
         ],
@@ -761,14 +765,16 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
         _buildDirectContactItem(context, "Work / Agency Email", creator.emailWork, Icons.business_center_outlined),
         _buildDirectContactItem(context, "Personal Email", creator.emailPersonal, Icons.email_outlined),
 
-        if (creator.socialLinks.isNotEmpty) ...[
+        if (creator.socialLinks.entries.any((e) => !e.key.startsWith('featured_') && e.value.trim().isNotEmpty)) ...[
           const SizedBox(height: 8),
           const Divider(color: AppTheme.borderSubtle, height: 1),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: creator.socialLinks.entries.map((entry) {
+            children: creator.socialLinks.entries
+                .where((entry) => !entry.key.startsWith('featured_') && entry.value.trim().isNotEmpty)
+                .map((entry) {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(

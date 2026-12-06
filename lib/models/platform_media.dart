@@ -2,6 +2,7 @@ enum SocialPlatform {
   instagram,
   youtube,
   linkedin,
+  facebook,
   twitter,
 }
 
@@ -14,6 +15,8 @@ extension SocialPlatformExtension on SocialPlatform {
         return "YouTube";
       case SocialPlatform.linkedin:
         return "LinkedIn";
+      case SocialPlatform.facebook:
+        return "Facebook";
       case SocialPlatform.twitter:
         return "X (Twitter)";
     }
@@ -27,6 +30,8 @@ extension SocialPlatformExtension on SocialPlatform {
         return "Short";
       case SocialPlatform.linkedin:
         return "Post";
+      case SocialPlatform.facebook:
+        return "Video";
       case SocialPlatform.twitter:
         return "Tweet";
     }
@@ -40,6 +45,8 @@ extension SocialPlatformExtension on SocialPlatform {
         return "▶️";
       case SocialPlatform.linkedin:
         return "💼";
+      case SocialPlatform.facebook:
+        return "📘";
       case SocialPlatform.twitter:
         return "𝕏";
     }
@@ -85,6 +92,12 @@ class PlatformMedia {
         return "https://www.instagram.com/reel/$externalId/embed/";
       case SocialPlatform.linkedin:
         return "https://www.linkedin.com/embed/feed/update/$externalId";
+      case SocialPlatform.facebook:
+        final encodedUrl = Uri.encodeComponent(mediaUrl);
+        if (mediaUrl.contains("/reel/") || mediaUrl.contains("/videos/") || mediaUrl.contains("/watch")) {
+          return "https://www.facebook.com/plugins/video.php?href=$encodedUrl&show_text=false&autoplay=true";
+        }
+        return "https://www.facebook.com/plugins/post.php?href=$encodedUrl&show_text=true";
       case SocialPlatform.twitter:
         return "https://platform.twitter.com/embed/Tweet.html?id=$externalId&theme=dark";
     }

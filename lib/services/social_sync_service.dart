@@ -2,18 +2,135 @@ import '../models/influencer.dart';
 import '../models/platform_media.dart';
 
 class SocialSyncService {
+  static const Map<SocialPlatform, String> featuredSocialLinkKeys = {
+    SocialPlatform.instagram: 'featured_ig',
+    SocialPlatform.youtube: 'featured_yt',
+    SocialPlatform.linkedin: 'featured_li',
+    SocialPlatform.facebook: 'featured_fb',
+    SocialPlatform.twitter: 'featured_x',
+  };
+
   /// Simulates / executes a client-side dynamic feed refresh for a creator.
   static Future<Influencer> syncFeedsForCreator(Influencer creator) async {
     await Future.delayed(const Duration(milliseconds: 800));
     final now = DateTime.now();
 
-    final updatedMedia = creator.mediaFeed.isNotEmpty
-        ? creator.mediaFeed
-        : generateDefaultMediaForCreator(creator);
+    final updatedMedia = buildMediaFeedForCreator(creator);
 
     return creator.copyWith(
       lastSyncedAt: now,
       mediaFeed: updatedMedia,
+    );
+  }
+
+  /// Combines optional creator-submitted featured URLs with category defaults.
+  /// Any platform with a valid user-supplied URL is pinned as the featured slide.
+  static List<PlatformMedia> buildMediaFeedForCreator(Influencer creator) {
+    final customFeatured = <PlatformMedia>[];
+    final overriddenPlatforms = <SocialPlatform>{};
+
+    for (final entry in featuredSocialLinkKeys.entries) {
+      final rawUrl = creator.socialLinks[entry.value]?.trim() ?? '';
+      if (rawUrl.isEmpty) continue;
+      final parsed = parseMediaFromUrl(rawUrl, entry.key, creator);
+      if (parsed != null) {
+        customFeatured.add(parsed);
+        overriddenPlatforms.add(entry.key);
+      }
+    }
+
+    final defaults = generateDefaultMediaForCreator(creator).map((item) {
+      if (overriddenPlatforms.contains(item.platform) && item.isFeatured) {
+        return PlatformMedia(
+          id: item.id,
+          platform: item.platform,
+          title: item.title,
+          mediaUrl: item.mediaUrl,
+          thumbnailUrl: item.thumbnailUrl,
+          externalId: item.externalId,
+          viewsMetric: item.viewsMetric,
+          duration: item.duration,
+          caption: item.caption,
+          publishedAt: item.publishedAt,
+          isFeatured: false,
+        );
+      }
+      return item;
+    }).toList();
+
+    return [...customFeatured, ...defaults];
+  }
+
+  /// Parses an optional share URL pasted by a creator into a playable PlatformMedia item.
+  static PlatformMedia? parseMediaFromUrl(
+    String rawUrl,
+    SocialPlatform platform,
+    Influencer creator, {
+    bool isFeatured = true,
+  }) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return null;
+    final normalizedUrl = trimmed.startsWith('http://') || trimmed.startsWith('https://')
+        ? trimmed
+        : 'https://$trimmed';
+
+    final fallbackThumb = creator.portfolioImages.isNotEmpty
+        ? creator.portfolioImages[0]
+        : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80';
+
+    String externalId = '';
+    String thumbnailUrl = fallbackThumb;
+
+    switch (platform) {
+      case SocialPlatform.youtube:
+        final match = RegExp(
+          r'(?:youtu\.be/|youtube\.com/(?:shorts/|embed/|live/)|[?&]v=)([A-Za-z0-9_-]{6,})',
+        ).firstMatch(normalizedUrl);
+        if (match == null) return null;
+        externalId = match.group(1)!;
+        thumbnailUrl = 'https://img.youtube.com/vi/$externalId/hqdefault.jpg';
+        break;
+      case SocialPlatform.instagram:
+        final match = RegExp(
+          r'instagram\.com/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)',
+        ).firstMatch(normalizedUrl);
+        if (match == null) return null;
+        externalId = match.group(1)!;
+        break;
+      case SocialPlatform.linkedin:
+        final urnMatch = RegExp(r'(urn:li:[a-zA-Z]+:[0-9]+)').firstMatch(normalizedUrl);
+        final actMatch = RegExp(r'(?:activity|ugcPost|share)[-:]([0-9]+)').firstMatch(normalizedUrl);
+        if (urnMatch != null) {
+          externalId = urnMatch.group(1)!;
+        } else if (actMatch != null) {
+          externalId = 'urn:li:activity:${actMatch.group(1)!}';
+        } else {
+          externalId = normalizedUrl;
+        }
+        break;
+      case SocialPlatform.facebook:
+        final vidMatch = RegExp(r'(?:[?&]v=|/(?:reel|videos)/)([0-9]+)').firstMatch(normalizedUrl);
+        externalId = vidMatch != null ? vidMatch.group(1)! : normalizedUrl.hashCode.abs().toString();
+        break;
+      case SocialPlatform.twitter:
+        final twMatch = RegExp(r'(?:twitter\.com|x\.com)/[^/]+/status/([0-9]+)').firstMatch(normalizedUrl);
+        if (twMatch == null) return null;
+        externalId = twMatch.group(1)!;
+        break;
+    }
+
+    return PlatformMedia(
+      id: '${creator.id}_custom_${platform.name}',
+      platform: platform,
+      title: '${creator.name} • Featured ${platform.displayName} ${platform.shortName}',
+      mediaUrl: normalizedUrl,
+      thumbnailUrl: thumbnailUrl,
+      externalId: externalId,
+      viewsMetric: 'Pinned Spotlight',
+      duration: '0:45',
+      caption: 'Creator-selected featured ${platform.shortName.toLowerCase()} from ${platform.displayName}.',
+      publishedAt: 'Featured',
+      isFeatured: isFeatured,
     );
   }
 
@@ -72,6 +189,19 @@ class SocialSyncService {
           viewsMetric: "2.1K reactions",
           caption: "Breaking down ROI, CPM, and real conversion metrics from our 3-week influencer sprint.",
           publishedAt: "10 days ago",
+          isFeatured: true,
+        ),
+        PlatformMedia(
+          id: "${creator.id}_fb_1",
+          platform: SocialPlatform.facebook,
+          title: "Pune Weekend Food Walk: Live Tasting & Owner Interview",
+          mediaUrl: "https://www.facebook.com/watch/?v=10158000000000001",
+          thumbnailUrl: "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=800&q=80",
+          externalId: "10158000000000001",
+          viewsMetric: "180K views",
+          duration: "1:15",
+          caption: "Full family-friendly dinner spots across FC Road & Baner.",
+          publishedAt: "12 days ago",
           isFeatured: true,
         ),
         PlatformMedia(
@@ -152,6 +282,19 @@ class SocialSyncService {
           isFeatured: true,
         ),
         PlatformMedia(
+          id: "${creator.id}_fb_1",
+          platform: SocialPlatform.facebook,
+          title: "Budget Creator Desk Setup Under ₹50K (Full Breakdown)",
+          mediaUrl: "https://www.facebook.com/watch/?v=10158000000000002",
+          thumbnailUrl: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80",
+          externalId: "10158000000000002",
+          viewsMetric: "210K views",
+          duration: "1:30",
+          caption: "Lighting, mic arm, and monitor deals sourced locally.",
+          publishedAt: "9 days ago",
+          isFeatured: true,
+        ),
+        PlatformMedia(
           id: "${creator.id}_tw_1",
           platform: SocialPlatform.twitter,
           title: "Deep Dive: The Best Mechanical Keyboard Switches for Writers",
@@ -207,6 +350,21 @@ class SocialSyncService {
           externalId: "71649283749102123",
           viewsMetric: "1.5K reactions",
           caption: "Why authentic creator stories outperform paid banner ads by 4.2x in regional markets.",
+          publishedAt: "2 weeks ago",
+          isFeatured: true,
+        ),
+        PlatformMedia(
+          id: "${creator.id}_fb_1",
+          platform: SocialPlatform.facebook,
+          title: "$name Live Community Q&A & Regional Brand Showcase",
+          mediaUrl: "https://www.facebook.com/watch/?v=10158000000000003",
+          thumbnailUrl: creator.portfolioImages.isNotEmpty
+              ? creator.portfolioImages[0]
+              : "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=800&q=80",
+          externalId: "10158000000000003",
+          viewsMetric: "125K views",
+          duration: "1:05",
+          caption: "Highlighting top local businesses and audience favorites this month.",
           publishedAt: "2 weeks ago",
           isFeatured: true,
         ),

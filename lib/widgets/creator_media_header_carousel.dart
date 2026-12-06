@@ -39,7 +39,11 @@ class _CreatorMediaHeaderCarouselState extends State<CreatorMediaHeaderCarousel>
     final li = creator.topLinkedInPost;
     if (li != null) slides.add(li);
 
-    // Slide 4: Twitter / X
+    // Slide 4: Facebook Video / Post
+    final fb = creator.topFacebookPost;
+    if (fb != null) slides.add(fb);
+
+    // Slide 5: Twitter / X
     final tw = creator.topTwitterPost;
     if (tw != null) slides.add(tw);
 

@@ -165,6 +165,9 @@ ALTER TABLE public.users_influencer
 ADD COLUMN IF NOT EXISTS linkedin_connections TEXT DEFAULT '18K';
 
 ALTER TABLE public.users_influencer 
+ADD COLUMN IF NOT EXISTS facebook_followers TEXT DEFAULT '30K';
+
+ALTER TABLE public.users_influencer 
 ADD COLUMN IF NOT EXISTS twitter_followers TEXT DEFAULT '25K';
 
 -- ==============================================================================

@@ -515,16 +515,20 @@ class SupabaseService {
       viewsCount: int.tryParse(json['views_count']?.toString() ?? "0") ?? 0,
       youtubeSubs: json['youtube_subs']?.toString() ?? "120K",
       linkedinConnections: json['linkedin_connections']?.toString() ?? "18K",
+      facebookFollowers: json['facebook_followers']?.toString() ?? "30K",
       twitterFollowers: json['twitter_followers']?.toString() ?? "25K",
       mediaFeed: mediaFeed,
       lastSyncedAt: json['last_synced_at'] != null ? DateTime.tryParse(json['last_synced_at']) : null,
     );
 
-    // If mediaFeed is not in Supabase yet, dynamically populate with default multi-platform media feeds!
-    if (inf.mediaFeed.isEmpty) {
+    // Merge any creator-selected featured URLs (stored in social_links) with DB or default feeds
+    final hasCustomFeatured = social.entries.any(
+      (e) => e.key.startsWith('featured_') && e.value.trim().isNotEmpty,
+    );
+    if (inf.mediaFeed.isEmpty || hasCustomFeatured) {
       return inf.copyWith(
-        mediaFeed: SocialSyncService.generateDefaultMediaForCreator(inf),
-        lastSyncedAt: DateTime.now().subtract(const Duration(hours: 2)),
+        mediaFeed: SocialSyncService.buildMediaFeedForCreator(inf),
+        lastSyncedAt: inf.lastSyncedAt ?? DateTime.now().subtract(const Duration(hours: 2)),
       );
     }
     return inf;

@@ -776,6 +776,12 @@ class AppState extends ChangeNotifier {
       _influencers.insert(0, updated);
     }
 
+    if (_selectedInspectorInfluencer?.id == updated.id) {
+      _selectedInspectorInfluencer = updated;
+      _activePlayingMedia = updated.topInstagramReel ??
+          (updated.mediaFeed.isNotEmpty ? updated.mediaFeed.first : _activePlayingMedia);
+    }
+
     _statusBanner = "Publishing your creator portfolio...";
     notifyListeners();
 

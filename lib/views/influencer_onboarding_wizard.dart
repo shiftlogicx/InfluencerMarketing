@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/influencer.dart';
 import '../services/app_state.dart';
 import '../services/mock_data.dart';
+import '../services/social_sync_service.dart';
 import '../theme/app_theme.dart';
 import 'paywall_modal.dart';
 
@@ -35,10 +36,19 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
 
   // Social Links
   late TextEditingController _igController;
+  late TextEditingController _ytController;
+  late TextEditingController _liController;
+  late TextEditingController _fbController;
   late TextEditingController _tgController;
   late TextEditingController _snapController;
   late TextEditingController _xController;
-  late TextEditingController _ytController;
+
+  // Optional Featured Thumbnail Videos / Posts
+  late TextEditingController _featuredIgController;
+  late TextEditingController _featuredYtController;
+  late TextEditingController _featuredLiController;
+  late TextEditingController _featuredFbController;
+  late TextEditingController _featuredXController;
 
   // Commercials
   late String _category;
@@ -78,10 +88,18 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     );
 
     _igController = TextEditingController(text: creator.socialLinks['ig'] ?? "https://instagram.com/creator");
+    _ytController = TextEditingController(text: creator.socialLinks['yt'] ?? "https://youtube.com/@creator");
+    _liController = TextEditingController(text: creator.socialLinks['li'] ?? "https://linkedin.com/in/creator");
+    _fbController = TextEditingController(text: creator.socialLinks['fb'] ?? "https://facebook.com/creator");
     _tgController = TextEditingController(text: creator.socialLinks['tg'] ?? "https://t.me/creatorclub");
     _snapController = TextEditingController(text: creator.socialLinks['snap'] ?? "https://snapchat.com/add/creator");
     _xController = TextEditingController(text: creator.socialLinks['x'] ?? "https://x.com/creator");
-    _ytController = TextEditingController(text: creator.socialLinks['yt'] ?? "https://youtube.com/@creator");
+
+    _featuredIgController = TextEditingController(text: creator.socialLinks['featured_ig'] ?? "");
+    _featuredYtController = TextEditingController(text: creator.socialLinks['featured_yt'] ?? "");
+    _featuredLiController = TextEditingController(text: creator.socialLinks['featured_li'] ?? "");
+    _featuredFbController = TextEditingController(text: creator.socialLinks['featured_fb'] ?? "");
+    _featuredXController = TextEditingController(text: creator.socialLinks['featured_x'] ?? "");
 
     _category = creator.category;
     _priceController = TextEditingController(text: creator.pricePerReel.toInt().toString());
@@ -99,10 +117,17 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     _emailPersonalController.dispose();
     _emailWorkController.dispose();
     _igController.dispose();
+    _ytController.dispose();
+    _liController.dispose();
+    _fbController.dispose();
     _tgController.dispose();
     _snapController.dispose();
     _xController.dispose();
-    _ytController.dispose();
+    _featuredIgController.dispose();
+    _featuredYtController.dispose();
+    _featuredLiController.dispose();
+    _featuredFbController.dispose();
+    _featuredXController.dispose();
     _priceController.dispose();
     _collabInputController.dispose();
     super.dispose();
@@ -168,7 +193,22 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     final price = double.tryParse(_priceController.text) ?? 2200.0;
     final age = int.tryParse(_ageController.text) ?? 24;
 
-    final updated = widget.appState.activeInfluencer.copyWith(
+    final socialMap = <String, String>{
+      "ig": _igController.text.trim(),
+      "yt": _ytController.text.trim(),
+      "li": _liController.text.trim(),
+      "fb": _fbController.text.trim(),
+      "tg": _tgController.text.trim(),
+      "snap": _snapController.text.trim(),
+      "x": _xController.text.trim(),
+      if (_featuredIgController.text.trim().isNotEmpty) "featured_ig": _featuredIgController.text.trim(),
+      if (_featuredYtController.text.trim().isNotEmpty) "featured_yt": _featuredYtController.text.trim(),
+      if (_featuredLiController.text.trim().isNotEmpty) "featured_li": _featuredLiController.text.trim(),
+      if (_featuredFbController.text.trim().isNotEmpty) "featured_fb": _featuredFbController.text.trim(),
+      if (_featuredXController.text.trim().isNotEmpty) "featured_x": _featuredXController.text.trim(),
+    };
+
+    final draftUpdated = widget.appState.activeInfluencer.copyWith(
       name: name,
       age: age,
       address: _addressController.text,
@@ -178,17 +218,16 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
       contactSecondary: _phoneSecondaryController.text,
       emailPersonal: _emailPersonalController.text,
       emailWork: _emailWorkController.text,
-      socialLinks: {
-        "ig": _igController.text,
-        "tg": _tgController.text,
-        "snap": _snapController.text,
-        "x": _xController.text,
-        "yt": _ytController.text,
-      },
+      socialLinks: socialMap,
       collabs: List.from(_collabs),
       category: _category,
       pricePerReel: price,
       portfolioImages: List.from(_portfolioImages),
+    );
+
+    final updated = draftUpdated.copyWith(
+      mediaFeed: SocialSyncService.buildMediaFeedForCreator(draftUpdated),
+      lastSyncedAt: DateTime.now(),
     );
 
     await widget.appState.updateActiveInfluencer(updated);
@@ -698,6 +737,30 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
           children: [
             Expanded(
               child: TextFormField(
+                controller: _liController,
+                decoration: const InputDecoration(
+                  labelText: "LinkedIn Profile URL",
+                  prefixIcon: Icon(Icons.work_outline, size: 18),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: TextFormField(
+                controller: _fbController,
+                decoration: const InputDecoration(
+                  labelText: "Facebook Page / Profile URL",
+                  prefixIcon: Icon(Icons.facebook_outlined, size: 18),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
                 controller: _tgController,
                 decoration: const InputDecoration(
                   labelText: "Telegram Channel",
@@ -716,6 +779,84 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 22),
+        Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceElevated.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.borderSubtle),
+          ),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            initiallyExpanded: _featuredIgController.text.isNotEmpty || _featuredYtController.text.isNotEmpty,
+            iconColor: AppTheme.appleGold,
+            collapsedIconColor: AppTheme.textSecondary,
+            title: const Text(
+              "Featured Thumbnail Videos / Posts (Optional)",
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
+            ),
+            subtitle: const Text(
+              "Pin specific Reel, Short, or Post links for your discovery card thumbnail. Leave blank to auto-sync from handles.",
+              style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+            ),
+            children: [
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _featuredIgController,
+                decoration: const InputDecoration(
+                  labelText: "Featured Instagram Reel / Post URL (Optional)",
+                  hintText: "https://www.instagram.com/reel/...",
+                  prefixIcon: Icon(Icons.play_circle_outline, size: 18),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _featuredYtController,
+                decoration: const InputDecoration(
+                  labelText: "Featured YouTube Short / Video URL (Optional)",
+                  hintText: "https://www.youtube.com/shorts/... or watch?v=...",
+                  prefixIcon: Icon(Icons.smart_display_outlined, size: 18),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _featuredLiController,
+                      decoration: const InputDecoration(
+                        labelText: "Featured LinkedIn Post URL",
+                        hintText: "https://www.linkedin.com/posts/...",
+                        prefixIcon: Icon(Icons.article_outlined, size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _featuredFbController,
+                      decoration: const InputDecoration(
+                        labelText: "Featured Facebook Video / Post URL",
+                        hintText: "https://www.facebook.com/watch/?v=...",
+                        prefixIcon: Icon(Icons.ondemand_video_outlined, size: 18),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _featuredXController,
+                decoration: const InputDecoration(
+                  labelText: "Featured X (Twitter) Post URL (Optional)",
+                  hintText: "https://x.com/handle/status/...",
+                  prefixIcon: Icon(Icons.alternate_email, size: 18),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

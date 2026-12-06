@@ -26,6 +26,8 @@ class MockData {
       socialLinks: {
         "ig": "https://instagram.com/aanyabites",
         "yt": "https://youtube.com/@AanyaBitesPune",
+        "li": "https://linkedin.com/in/aanya-deshmukh-creator",
+        "fb": "https://facebook.com/aanyabitespune",
         "tg": "https://t.me/pune_food_insider",
         "x": "https://x.com/aanya_foodie",
         "snap": "https://snapchat.com/add/aanyabites",
@@ -61,6 +63,8 @@ class MockData {
       socialLinks: {
         "ig": "https://instagram.com/rohan_techtalks",
         "yt": "https://youtube.com/@RohanTechPune",
+        "li": "https://linkedin.com/in/rohan-kulkarni-tech",
+        "fb": "https://facebook.com/rohantechtalks",
         "tg": "https://t.me/rohantechdeals",
         "x": "https://x.com/rohank_dev",
         "snap": "https://snapchat.com/add/rohantech",
