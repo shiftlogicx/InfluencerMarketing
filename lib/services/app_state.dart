@@ -857,13 +857,30 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Unlock single creator contact details & trigger WhatsApp inquiry alert
+  // Unlock single creator contact details & trigger automated WhatsApp inquiry alert
   String unlockDirectContact(
     String influencerId, {
     String offerType = 'Paid Reel',
     String? reelTitle,
     String? customNote,
   }) {
+    final dealRef = getDealRefFor(influencerId);
+    sendAutomatedDirectInquiry(
+      influencerId,
+      offerType: offerType,
+      reelTitle: reelTitle,
+      customNote: customNote,
+    );
+    return dealRef;
+  }
+
+  // Unlock creator contact & await the automated WhatsApp dispatch from our designated business number
+  Future<Map<String, dynamic>> sendAutomatedDirectInquiry(
+    String influencerId, {
+    String offerType = 'Paid Reel',
+    String? reelTitle,
+    String? customNote,
+  }) async {
     _unlockedCreatorIds.add(influencerId);
     final dealRef = getDealRefFor(influencerId);
 
@@ -893,36 +910,38 @@ class AppState extends ChangeNotifier {
     _profileViews.insert(0, connectView);
     SupabaseService.recordProfileView(connectView);
 
-    // Ping 1: Official WhatsApp alert from influencer.io to Creator with Deal Ref ID
+    _statusBanner = "Sending automated WhatsApp inquiry to ${inf.name} (Ref #$dealRef)...";
+    notifyListeners();
+
     final realBrandPhone = _brandUser.phone.trim().isNotEmpty ? _brandUser.phone.trim() : _userPhone.trim();
-    if (inf.contactPrimary.trim().isNotEmpty) {
-      SupabaseService.sendWhatsAppDirectInquiryAlert(
-        influencerPhone: inf.contactPrimary.trim(),
-        influencerTier: inf.membershipTier,
-        dealRef: dealRef,
-        offerType: offerType,
-        brandName: brandName,
-        brandPerson: _brandUser.name,
-        brandPhone: realBrandPhone,
-        brandLocation: "$area, $city",
-        brandCategory: inf.category,
-        brandBudget: inf.pricePerReel.toInt().toString(),
-        reelTitle: reelTitle ?? (inf.topInstagramReel?.title ?? ''),
-        inquiryNote: customNote ?? '',
-      ).then((waRes) {
-        if (waRes['ok'] == true) {
-          _statusBanner = "WhatsApp inquiry alert sent to ${inf.name} (Ref #$dealRef)! Contact unlocked.";
-          notifyListeners();
-        } else {
-          _statusBanner = "Contact unlocked (Ref #$dealRef). You can message ${inf.name} directly on WhatsApp or Instagram.";
-          notifyListeners();
-        }
-      });
+    if (inf.contactPrimary.trim().isEmpty) {
+      _statusBanner = "Contact unlocked (Ref #$dealRef). No WhatsApp number listed for ${inf.name}.";
+      notifyListeners();
+      return {'ok': false, 'deal_ref': dealRef, 'message': 'No WhatsApp number listed for creator.'};
     }
 
-    _statusBanner = "Inquiry Sent to ${inf.name} (Ref #$dealRef)! Contact unlocked for WhatsApp & IG DM.";
+    final waRes = await SupabaseService.sendWhatsAppDirectInquiryAlert(
+      influencerPhone: inf.contactPrimary.trim(),
+      influencerTier: inf.membershipTier,
+      dealRef: dealRef,
+      offerType: offerType,
+      brandName: brandName,
+      brandPerson: _brandUser.name,
+      brandPhone: realBrandPhone,
+      brandLocation: "$area, $city",
+      brandCategory: inf.category,
+      brandBudget: inf.pricePerReel.toInt().toString(),
+      reelTitle: reelTitle ?? (inf.topInstagramReel?.title ?? ''),
+      inquiryNote: customNote ?? '',
+    );
+
+    if (waRes['ok'] == true) {
+      _statusBanner = "Automated WhatsApp inquiry sent to ${inf.name} (Ref #$dealRef)! Contact unlocked.";
+    } else {
+      _statusBanner = "Contact unlocked (Ref #$dealRef). Automated WhatsApp alert failed: ${waRes['message'] ?? 'delivery error'}.";
+    }
     notifyListeners();
-    return dealRef;
+    return {'deal_ref': dealRef, ...waRes};
   }
 
   // Influencer reveals who viewed their profile (~₹149~ ₹0 Free Promo)

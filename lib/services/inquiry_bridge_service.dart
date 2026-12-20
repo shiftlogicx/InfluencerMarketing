@@ -32,6 +32,37 @@ class InquiryBridgeService {
         '(Rate: ₹${creator.pricePerReel.toInt()}/reel).$noteLine Are you available this week?';
   }
 
+  static String buildAutomatedInquiryPreview({
+    required Influencer creator,
+    required BrandUser brand,
+    required String dealRef,
+    String offerType = 'Paid Reel',
+    String? reelTitle,
+    String? customNote,
+  }) {
+    final tier = creator.membershipTier.toLowerCase();
+    final isHigherTier = tier == 'gold' || tier == 'burgundy';
+    final brandName = brand.companyName.trim().isNotEmpty ? brand.companyName.trim() : 'Verified Brand Partner';
+    final contactPerson = brand.name.trim().isNotEmpty ? ' (${brand.name.trim()})' : '';
+    final city = brand.city.trim().isNotEmpty ? brand.city.trim() : creator.city;
+    final cleanReel = (reelTitle ?? '').trim();
+    final reelNote = cleanReel.isNotEmpty ? ' after watching "$cleanReel"' : '';
+    final cleanNote = (customNote ?? '').trim();
+    final extraNote = cleanNote.isNotEmpty ? ' Note: "$cleanNote".' : '';
+    final phoneNote = brand.phone.trim().isNotEmpty ? brand.phone.trim() : 'Direct chat incoming';
+
+    if (isHigherTier) {
+      return 'New Collaboration Lead via influencer.io (Ref #$dealRef)! '
+          '$brandName$contactPerson from $city sent a $offerType inquiry$reelNote '
+          '• Rate: ₹${creator.pricePerReel.toInt()}.$extraNote '
+          'Expect their WhatsApp/DM from $phoneNote shortly!';
+    }
+
+    return 'influencer.io Alert (Ref #$dealRef): A verified ${creator.category} brand in $city '
+        'just sent you a $offerType inquiry$reelNote! Upgrade to Gold or Burgundy on influencer.io '
+        'to reveal their brand name & direct WhatsApp number.';
+  }
+
   static void openBrandedWhatsAppChat({
     required Influencer creator,
     required BrandUser brand,

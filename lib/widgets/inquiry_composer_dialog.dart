@@ -45,6 +45,7 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
   final TextEditingController _noteController = TextEditingController();
   String _selectedOfferType = 'Paid Reel';
   late final String _dealRef;
+  bool _isSending = false;
 
   static const List<String> _offerOptions = [
     'Paid Reel',
@@ -74,10 +75,42 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
     );
   }
 
+  Future<void> _sendAutomatedInquiry() async {
+    if (_isSending) return;
+    setState(() => _isSending = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final navigator = Navigator.of(context);
+
+    final res = await widget.appState.sendAutomatedDirectInquiry(
+      widget.creator.id,
+      offerType: _selectedOfferType,
+      reelTitle: widget.reelTitle,
+      customNote: _noteController.text.trim(),
+    );
+
+    if (!mounted) return;
+    navigator.pop();
+    widget.onCompleted?.call();
+
+    final sentOk = res['ok'] == true;
+    final ref = res['deal_ref']?.toString() ?? _dealRef;
+    messenger?.showSnackBar(
+      SnackBar(
+        backgroundColor: sentOk ? AppTheme.appleGreen : AppTheme.appleGold,
+        content: Text(
+          sentOk
+              ? 'Automated WhatsApp inquiry sent to ${widget.creator.name} (Ref #$ref)!'
+              : 'Inquiry unlocked (Ref #$ref). WhatsApp auto-dispatch: ${res['message'] ?? 'unavailable'}',
+          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final creator = widget.creator;
-    final briefPreview = InquiryBridgeService.buildBrandedBrief(
+    final briefPreview = InquiryBridgeService.buildAutomatedInquiryPreview(
       creator: creator,
       brand: widget.appState.brandUser,
       dealRef: _dealRef,
@@ -109,11 +142,13 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
                 children: [
                   CircleAvatar(
                     radius: 20,
+                    backgroundColor: AppTheme.surfaceElevated,
                     backgroundImage: NetworkImage(
                       creator.portfolioImages.isNotEmpty
                           ? creator.portfolioImages[0]
                           : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
                     ),
+                    onBackgroundImageError: (_, __) {},
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -198,9 +233,11 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
                       children: [
                         Icon(Icons.verified_outlined, size: 13, color: AppTheme.appleGreen),
                         SizedBox(width: 6),
-                        Text(
-                          'Message Preview (Sent via WhatsApp)',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppTheme.appleGreen),
+                        Expanded(
+                          child: Text(
+                            'Automated WhatsApp Preview (via influencer.io)',
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppTheme.appleGreen),
+                          ),
                         ),
                       ],
                     ),
@@ -218,23 +255,17 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
                 width: double.infinity,
                 height: 44,
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    final ref = _submitInquiry();
-                    Navigator.of(context).pop();
-                    InquiryBridgeService.openBrandedWhatsAppChat(
-                      creator: creator,
-                      brand: widget.appState.brandUser,
-                      dealRef: ref,
-                      offerType: _selectedOfferType,
-                      reelTitle: widget.reelTitle,
-                      customNote: _noteController.text,
-                    );
-                    widget.onCompleted?.call();
-                  },
-                  icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                  label: const Text(
-                    'Send Alert & Open WhatsApp',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  onPressed: _isSending ? null : _sendAutomatedInquiry,
+                  icon: _isSending
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                        )
+                      : const Icon(Icons.send_rounded, size: 16),
+                  label: Text(
+                    _isSending ? 'Sending Automated Inquiry...' : 'Send Automated Inquiry',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.appleGreen,

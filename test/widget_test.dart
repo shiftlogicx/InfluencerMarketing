@@ -7,6 +7,7 @@ import 'package:influncermarketing/views/brand_campaigns_view.dart';
 import 'package:influncermarketing/views/brand_onboarding_modal.dart';
 import 'package:influncermarketing/views/notification_engine_view.dart';
 import 'package:influncermarketing/views/support_faq_view.dart';
+import 'package:influncermarketing/widgets/inquiry_composer_dialog.dart';
 
 void main() {
   testWidgets('Dedicated Brand and Creator sign-in dialogs are strictly separate without shared role toggle', (WidgetTester tester) async {
@@ -404,5 +405,32 @@ void main() {
     expect(state.unlockedCreatorIds, isEmpty);
     expect(state.shortlistedCreatorIds, isEmpty);
     expect(state.campaigns, isEmpty);
+  });
+
+  testWidgets('InquiryComposerDialog sends automated WhatsApp inquiry without opening brand WhatsApp', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = AppState();
+    final creator = state.influencers.first;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: InquiryComposerDialog(
+            appState: state,
+            creator: creator,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Automated WhatsApp Preview (via influencer.io)'), findsOneWidget);
+    expect(find.text('Send Automated Inquiry'), findsOneWidget);
+    expect(find.text('Send Alert & Open WhatsApp'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }
