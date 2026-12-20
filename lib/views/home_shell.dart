@@ -166,277 +166,289 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildTopNavBar(bool isWide, AppState state, bool isBrand, bool isSubscribed) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: isWide ? 32 : 16, vertical: 14),
+      padding: EdgeInsets.symmetric(horizontal: isWide ? 32 : 12, vertical: isWide ? 14 : 10),
       decoration: BoxDecoration(
         color: AppTheme.background.withValues(alpha: 0.85),
         border: const Border(bottom: BorderSide(color: AppTheme.borderSubtle)),
       ),
-      child: Row(
-        children: [
-          // Logo & Return to Landing Page
-          InkWell(
-            onTap: () {
-              state.goToHome();
-            },
-            child: Row(
-              children: [
-                PulseLogoMark(size: 32, isBrand: isBrand),
-                const SizedBox(width: 10),
-                Text(
-                  "influencer.io",
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.5,
-                      ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: (isBrand ? AppTheme.appleBlue : AppTheme.appleGold).withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    isBrand ? "BRAND" : "CREATOR",
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // If Brand, place Brand Profile option on the left-hand side as requested!
-          if (isBrand) ...[
-            const SizedBox(width: 14),
-            InkWell(
-              onTap: () => ProfileSettingsModal.show(context, state),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceElevated,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.borderSubtle),
-                ),
+      child: SafeArea(
+        bottom: false,
+        child: Row(
+          children: [
+            // Logo & Return to Landing Page
+            Flexible(
+              flex: isWide ? 0 : 1,
+              child: InkWell(
+                onTap: () {
+                  state.goToHome();
+                },
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.menu, size: 14, color: AppTheme.appleBlue),
-                    const SizedBox(width: 6),
-                    if (state.userPhotoUrl.isNotEmpty) ...[
-                      CircleAvatar(
-                        radius: 8,
-                        backgroundImage: NetworkImage(state.userPhotoUrl),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    const Text(
-                      "Brand Profile",
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-
-          // If Creator, place Creator Profile option on the left-hand side as requested!
-          if (!isBrand) ...[
-            const SizedBox(width: 14),
-            InkWell(
-              onTap: () => setState(() => _selectedTabIndex = 99),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _selectedTabIndex == 99
-                      ? AppTheme.appleGold.withValues(alpha: 0.2)
-                      : AppTheme.surfaceElevated,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: _selectedTabIndex == 99 ? AppTheme.appleGold : AppTheme.borderSubtle,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircleAvatar(
-                      radius: 9,
-                      backgroundImage: NetworkImage(
-                        state.activeInfluencer.portfolioImages.isNotEmpty
-                            ? state.activeInfluencer.portfolioImages[0]
-                            : "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=200&q=80",
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Text(
-                      "Creator Profile",
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: _selectedTabIndex == 99 ? FontWeight.w700 : FontWeight.w500,
-                        color: _selectedTabIndex == 99 ? AppTheme.appleGold : Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-
-          const SizedBox(width: 24),
-
-          // Center Navigation Tabs
-          if (isWide)
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: isBrand
-                      ? [
-                          _buildNavTabItem("Discover Feed", 0, Icons.explore_outlined),
-                          _buildNavTabItem("Unlocked Contacts", 1, Icons.contact_phone_outlined),
-                          _buildNavTabItem("Campaigns", 2, Icons.qr_code_scanner_rounded),
-                          _buildNavTabItem("Support & FAQs", 3, Icons.help_outline),
-                        ]
-                      : [
-                          _buildNavTabItem("Leads Dashboard", 0, Icons.dashboard_outlined),
-                          _buildNavTabItem("Support & FAQs", 1, Icons.help_outline),
-                        ],
-                ),
-              ),
-            )
-          else
-            const Spacer(),
-
-          // Right Profile & Quick Actions
-          Row(
-            children: [
-              // Creator Tier Upgrade Pill (Creators only; Brands get direct free inquiry flow)
-              if (!isBrand) ...[
-                InkWell(
-                  onTap: () {
-                    PaywallModal.show(context, state, target: 'influencer_upgrade');
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: AppTheme.appleGold.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.appleGold.withValues(alpha: 0.5)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.stars, size: 14, color: AppTheme.appleGold),
-                        const SizedBox(width: 6),
-                        Text(
-                          state.activeInfluencer.membershipTier.toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.appleGold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-
-              // Switch Persona Button
-              InkWell(
-                onTap: () {
-                  state.switchRole(isBrand ? 'influencer' : 'brand');
-                  setState(() => _selectedTabIndex = 0);
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceElevated,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.borderSubtle),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.swap_horiz, size: 16, color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold),
-                      const SizedBox(width: 6),
-                      Text(
-                        isBrand ? "Switch to Creator" : "Switch to Brand",
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              // User Profile & Settings Button
-              InkWell(
-                onTap: () {
-                  ProfileSettingsModal.show(context, state);
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceElevated,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.borderSubtle),
-                  ),
-                  child: Row(
-                    children: [
-                      if (state.userPhotoUrl.isNotEmpty)
-                        CircleAvatar(
-                          radius: 9,
-                          backgroundImage: NetworkImage(state.userPhotoUrl),
-                        )
-                      else
-                        Container(
-                          width: 18,
-                          height: 18,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Center(
-                            child: Text(
-                              "G",
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.blue),
+                    PulseLogoMark(size: isWide ? 32 : 28, isBrand: isBrand),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        "influencer.io",
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontSize: isWide ? null : 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
                             ),
-                          ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (isBrand ? AppTheme.appleBlue : AppTheme.appleGold).withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isBrand ? "BRAND" : "CREATOR",
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w800,
+                          color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold,
+                          letterSpacing: 0.5,
                         ),
-                      if (isWide && state.userEmail.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 140),
-                          child: Text(
-                            state.userEmail,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
-                          ),
-                        ),
-                      ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // On wide screens, keep quick Brand/Creator Profile shortcut on the left
+            if (isWide && isBrand) ...[
+              const SizedBox(width: 14),
+              InkWell(
+                onTap: () => ProfileSettingsModal.show(context, state),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceElevated,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.menu, size: 14, color: AppTheme.appleBlue),
                       const SizedBox(width: 6),
-                      const Icon(Icons.settings_outlined, size: 14, color: AppTheme.textSecondary),
+                      if (state.userPhotoUrl.isNotEmpty) ...[
+                        CircleAvatar(
+                          radius: 8,
+                          backgroundImage: NetworkImage(state.userPhotoUrl),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      const Text(
+                        "Brand Profile",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
             ],
-          ),
-        ],
+
+            if (isWide && !isBrand) ...[
+              const SizedBox(width: 14),
+              InkWell(
+                onTap: () => setState(() => _selectedTabIndex = 99),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _selectedTabIndex == 99
+                        ? AppTheme.appleGold.withValues(alpha: 0.2)
+                        : AppTheme.surfaceElevated,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _selectedTabIndex == 99 ? AppTheme.appleGold : AppTheme.borderSubtle,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 9,
+                        backgroundImage: NetworkImage(
+                          state.activeInfluencer.portfolioImages.isNotEmpty
+                              ? state.activeInfluencer.portfolioImages[0]
+                              : "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=200&q=80",
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        "Creator Profile",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: _selectedTabIndex == 99 ? FontWeight.w700 : FontWeight.w500,
+                          color: _selectedTabIndex == 99 ? AppTheme.appleGold : Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            SizedBox(width: isWide ? 24 : 8),
+
+            // Center Navigation Tabs
+            if (isWide)
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: isBrand
+                        ? [
+                            _buildNavTabItem("Discover Feed", 0, Icons.explore_outlined),
+                            _buildNavTabItem("Unlocked Contacts", 1, Icons.contact_phone_outlined),
+                            _buildNavTabItem("Campaigns", 2, Icons.qr_code_scanner_rounded),
+                            _buildNavTabItem("Support & FAQs", 3, Icons.help_outline),
+                          ]
+                        : [
+                            _buildNavTabItem("Leads Dashboard", 0, Icons.dashboard_outlined),
+                            _buildNavTabItem("Support & FAQs", 1, Icons.help_outline),
+                          ],
+                  ),
+                ),
+              ),
+
+            // Right Profile & Quick Actions
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!isBrand && isWide) ...[
+                  InkWell(
+                    onTap: () {
+                      PaywallModal.show(context, state, target: 'influencer_upgrade');
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: AppTheme.appleGold.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.appleGold.withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.stars, size: 14, color: AppTheme.appleGold),
+                          const SizedBox(width: 6),
+                          Text(
+                            state.activeInfluencer.membershipTier.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.appleGold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+
+                // Switch Persona Button
+                InkWell(
+                  onTap: () {
+                    state.switchRole(isBrand ? 'influencer' : 'brand');
+                    setState(() => _selectedTabIndex = 0);
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 8, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceElevated,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.borderSubtle),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.swap_horiz, size: 15, color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold),
+                        const SizedBox(width: 4),
+                        Text(
+                          isWide
+                              ? (isBrand ? "Switch to Creator" : "Switch to Brand")
+                              : (isBrand ? "Creator" : "Brand"),
+                          style: const TextStyle(fontSize: 11.5, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                SizedBox(width: isWide ? 12 : 6),
+
+                // User Profile & Settings Button
+                InkWell(
+                  onTap: () {
+                    ProfileSettingsModal.show(context, state);
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 7, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceElevated,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.borderSubtle),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (state.userPhotoUrl.isNotEmpty)
+                          CircleAvatar(
+                            radius: 9,
+                            backgroundImage: NetworkImage(state.userPhotoUrl),
+                          )
+                        else
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Center(
+                              child: Text(
+                                "G",
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.blue),
+                              ),
+                            ),
+                          ),
+                        if (isWide && state.userEmail.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 140),
+                            child: Text(
+                              state.userEmail,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 5),
+                        const Icon(Icons.settings_outlined, size: 14, color: AppTheme.textSecondary),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

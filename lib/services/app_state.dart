@@ -6,6 +6,7 @@ import '../models/campaign.dart';
 import '../models/profile_view.dart';
 import '../models/platform_media.dart';
 import 'mock_data.dart';
+import 'inquiry_bridge_service.dart';
 import 'social_sync_service.dart';
 import 'supabase_service.dart';
 
@@ -91,6 +92,31 @@ class AppState extends ChangeNotifier {
   // Set of unlocked creator IDs for the brand
   final Set<String> _unlockedCreatorIds = {};
   Set<String> get unlockedCreatorIds => _unlockedCreatorIds;
+
+  // Per-creator traceable deal reference IDs (#PULSE-XXX) for attribution
+  final Map<String, String> _inquiryDealRefs = {};
+  String getDealRefFor(String influencerId) {
+    return _inquiryDealRefs.putIfAbsent(
+      influencerId,
+      () => InquiryBridgeService.generateDealRef(influencerId),
+    );
+  }
+
+  // Set of shortlisted/saved creator IDs during Feed swiping
+  final Set<String> _shortlistedCreatorIds = {};
+  Set<String> get shortlistedCreatorIds => _shortlistedCreatorIds;
+
+  bool isCreatorShortlisted(String influencerId) =>
+      _shortlistedCreatorIds.contains(influencerId);
+
+  void toggleCreatorShortlist(String influencerId) {
+    if (_shortlistedCreatorIds.contains(influencerId)) {
+      _shortlistedCreatorIds.remove(influencerId);
+    } else {
+      _shortlistedCreatorIds.add(influencerId);
+    }
+    notifyListeners();
+  }
 
   bool isCreatorUnlocked(String influencerId) {
     return _brandUser.isSubscribed || _unlockedCreatorIds.contains(influencerId);
@@ -692,9 +718,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Unlock single creator coordinates or full Brand Pass (Promo: ₹0 ~₹49~)
-  void unlockDirectContact(String influencerId) {
+  // Unlock single creator coordinates & trigger Double-Ping Attribution (Supabase + Official WhatsApp alert)
+  String unlockDirectContact(
+    String influencerId, {
+    String offerType = 'Paid Reel',
+    String? reelTitle,
+    String? customNote,
+  }) {
     _unlockedCreatorIds.add(influencerId);
+    final dealRef = getDealRefFor(influencerId);
     _brandUser = _brandUser.copyWith(
       subscriptionStatus: true,
       subscriptionExpiry: DateTime.now().add(const Duration(days: 30)),
@@ -707,14 +739,17 @@ class AppState extends ChangeNotifier {
     final area = _brandUser.area.isNotEmpty ? _brandUser.area : _brandArea;
     final city = _brandUser.city.isNotEmpty ? _brandUser.city : _selectedCity;
     final phone = _brandUser.phone.isNotEmpty ? _brandUser.phone : (_userPhone.isNotEmpty ? _userPhone : "+91 98220 81132");
+    final brandName = _brandUser.companyName.isNotEmpty
+        ? _brandUser.companyName
+        : (_userName.isNotEmpty ? _userName : "Verified Brand Partner");
 
     final connectView = ProfileView(
       id: "view_connect_${DateTime.now().millisecondsSinceEpoch}",
       influencerId: influencerId,
       brandId: _brandUser.id,
-      brandName: _brandUser.companyName.isNotEmpty ? _brandUser.companyName : (_userName.isNotEmpty ? _userName : "Verified Brand Partner"),
+      brandName: brandName,
       brandEmail: _userEmail.isNotEmpty ? _userEmail : "brand.connect@pulse.in",
-      brandCategory: "Direct Inquiry / Collaboration Request",
+      brandCategory: "$offerType • Ref #$dealRef",
       brandLocation: "$area, $city",
       brandArea: area,
       brandPhone: phone,
@@ -726,8 +761,32 @@ class AppState extends ChangeNotifier {
     _profileViews.insert(0, connectView);
     SupabaseService.recordProfileView(connectView);
 
-    _statusBanner = "Inquiry Sent to ${inf.name} (~₹49~ FREE Promo)! Added to Unlocked Contacts.";
+    // Ping 1: Official WhatsApp alert from influencer.io to Creator with Deal Ref ID
+    if (inf.contactPrimary.trim().isNotEmpty) {
+      SupabaseService.sendWhatsAppDirectInquiryAlert(
+        influencerPhone: inf.contactPrimary.trim(),
+        influencerTier: inf.membershipTier,
+        dealRef: dealRef,
+        offerType: offerType,
+        brandName: brandName,
+        brandPerson: _brandUser.name,
+        brandPhone: phone,
+        brandLocation: "$area, $city",
+        brandCategory: inf.category,
+        brandBudget: inf.pricePerReel.toInt().toString(),
+        reelTitle: reelTitle ?? (inf.topInstagramReel?.title ?? ''),
+        inquiryNote: customNote ?? '',
+      ).then((waRes) {
+        if (waRes['ok'] == true) {
+          _statusBanner = "WhatsApp inquiry alert sent to ${inf.name} (Ref #$dealRef)! Contact unlocked.";
+          notifyListeners();
+        }
+      });
+    }
+
+    _statusBanner = "Inquiry Sent to ${inf.name} (Ref #$dealRef)! Contact unlocked for WhatsApp & IG DM.";
     notifyListeners();
+    return dealRef;
   }
 
   // Influencer reveals who viewed their profile (~₹149~ ₹0 Free Promo)

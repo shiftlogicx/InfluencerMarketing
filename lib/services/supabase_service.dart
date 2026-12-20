@@ -527,6 +527,37 @@ class SupabaseService {
     });
   }
 
+  static Future<Map<String, dynamic>> sendWhatsAppDirectInquiryAlert({
+    required String influencerPhone,
+    required String influencerTier,
+    required String dealRef,
+    required String offerType,
+    required String brandName,
+    required String brandPerson,
+    required String brandPhone,
+    required String brandLocation,
+    required String brandCategory,
+    String brandBudget = "",
+    String reelTitle = "",
+    String inquiryNote = "",
+  }) async {
+    return _invokeSendWhatsApp({
+      "event": "direct_inquiry",
+      "recipient_phone": influencerPhone,
+      "influencer_tier": influencerTier.toLowerCase(),
+      "deal_ref": dealRef,
+      "offer_type": offerType,
+      "brand_name": brandName,
+      "brand_person": brandPerson,
+      "brand_phone": brandPhone,
+      "brand_location": brandLocation,
+      "brand_category": brandCategory,
+      "brand_budget": brandBudget,
+      "reel_title": reelTitle,
+      "inquiry_note": inquiryNote,
+    });
+  }
+
   static Future<Map<String, dynamic>> _invokeSendWhatsApp(
       Map<String, dynamic> payload) async {
     try {

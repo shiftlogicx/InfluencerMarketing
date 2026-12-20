@@ -7,10 +7,15 @@ const corsHeaders = {
 };
 
 interface WhatsAppPayload {
-  event: "welcome" | "profile_view" | "otp";
+  event: "welcome" | "profile_view" | "direct_inquiry" | "otp";
   recipient_phone: string;
   recipient_name?: string;
   otp_code?: string;
+  deal_ref?: string;
+  offer_type?: string;
+  reel_title?: string;
+  brand_budget?: string;
+  inquiry_note?: string;
   role?: "brand" | "influencer";
   business_name?: string;
   influencer_tier?: "free" | "gold" | "burgundy";
@@ -39,6 +44,26 @@ function buildMessageBody(payload: WhatsAppPayload): string {
   if (payload.event === "otp") {
     const code = (payload.otp_code || "").trim() || "000000";
     return `Your influencer.io signup verification code is ${code}. Valid for 10 minutes. Never share this code with anyone.`;
+  }
+
+  if (payload.event === "direct_inquiry") {
+    const tier = (payload.influencer_tier || "free").toLowerCase();
+    const isHigherTier = tier === "gold" || tier === "burgundy";
+    const refTag = payload.deal_ref ? ` (Ref #${payload.deal_ref})` : "";
+    const offerType = (payload.offer_type || "Paid Reel").trim();
+    const location = payload.brand_location || "your region";
+    const reelNote = (payload.reel_title || "").trim() ? ` after watching "${payload.reel_title!.trim()}"` : "";
+
+    if (isHigherTier) {
+      const brandName = payload.brand_name || "A verified brand";
+      const contactPerson = payload.brand_person ? ` (${payload.brand_person})` : "";
+      const brandPhone = payload.brand_phone || "Direct chat incoming";
+      const budgetNote = (payload.brand_budget || "").trim() ? ` • Rate: ₹${payload.brand_budget}` : "";
+      const extraNote = (payload.inquiry_note || "").trim() ? ` Note: "${payload.inquiry_note!.trim()}".` : "";
+      return `New Collaboration Lead via influencer.io${refTag}! ${brandName}${contactPerson} from ${location} sent a ${offerType} inquiry${reelNote}${budgetNote}.${extraNote} Expect their WhatsApp/DM from ${brandPhone} shortly!`;
+    }
+
+    return `influencer.io Alert${refTag}: A verified ${payload.brand_category || "local"} brand in ${location} just sent you a ${offerType} inquiry${reelNote}! Upgrade to Gold or Burgundy on influencer.io to reveal their brand name & direct WhatsApp number.`;
   }
 
   if (payload.event === "welcome") {

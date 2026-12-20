@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import '../models/influencer.dart';
 import '../models/platform_media.dart';
 import '../services/app_state.dart';
+import '../services/inquiry_bridge_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/inquiry_composer_dialog.dart';
 import '../widgets/universal_media_player.dart';
 import '../widgets/universal_media_thumbnail.dart';
 
@@ -666,16 +668,14 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
           height: 48,
           child: ElevatedButton(
             onPressed: () {
-              widget.appState.unlockDirectContact(creator.id);
-              setState(() {});
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: AppTheme.appleGreen,
-                  content: Text(
-                    "Inquiry Sent to ${creator.name} (~₹49~ ₹0 FREE)! Added to Unlocked Contacts.",
-                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
-                  ),
-                ),
+              InquiryComposerDialog.show(
+                context,
+                appState: widget.appState,
+                creator: creator,
+                reelTitle: _activeMedia?.title ?? creator.topInstagramReel?.title,
+                onCompleted: () {
+                  if (mounted) setState(() {});
+                },
               );
             },
             style: ElevatedButton.styleFrom(
@@ -771,6 +771,52 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
           _buildDirectContactItem(context, "Secondary Phone", creator.contactSecondary, Icons.phone),
         _buildDirectContactItem(context, "Work / Agency Email", creator.emailWork, Icons.business_center_outlined),
         _buildDirectContactItem(context, "Personal Email", creator.emailPersonal, Icons.email_outlined),
+
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  InquiryBridgeService.openBrandedWhatsAppChat(
+                    creator: creator,
+                    brand: widget.appState.brandUser,
+                    dealRef: widget.appState.getDealRefFor(creator.id),
+                    reelTitle: _activeMedia?.title ?? creator.topInstagramReel?.title,
+                  );
+                },
+                icon: const Icon(Icons.chat_bubble_outline, size: 15),
+                label: const Text("Chat on WhatsApp", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.appleGreen,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  InquiryBridgeService.copyIgBriefAndOpenInstagram(
+                    context: context,
+                    creator: creator,
+                    brand: widget.appState.brandUser,
+                    dealRef: widget.appState.getDealRefFor(creator.id),
+                    reelTitle: _activeMedia?.title ?? creator.topInstagramReel?.title,
+                  );
+                },
+                icon: const Icon(Icons.camera_alt_outlined, size: 14),
+                label: const Text("Copy IG DM Brief", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.appleGold,
+                  side: BorderSide(color: AppTheme.appleGold.withValues(alpha: 0.5)),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                ),
+              ),
+            ),
+          ],
+        ),
 
         if (creator.socialLinks.entries.any((e) =>
             !e.key.startsWith('featured_') &&

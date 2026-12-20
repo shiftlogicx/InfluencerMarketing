@@ -1,13 +1,9 @@
-// ignore_for_file: avoid_web_libraries_in_flutter
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/platform_media.dart';
+import '../services/web_auth_bridge.dart';
 import '../theme/app_theme.dart';
-import 'dart:js' as js;
-
-// Conditional registration for Flutter Web
-import 'dart:ui_web' as ui_web;
-import 'dart:html' as html;
+import 'universal_media_player_mobile.dart'
+    if (dart.library.js) 'universal_media_player_web.dart';
 
 class UniversalMediaPlayer extends StatefulWidget {
   final PlatformMedia media;
@@ -29,14 +25,11 @@ class UniversalMediaPlayer extends StatefulWidget {
 
 class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
   bool _isPlaying = false;
-  late String _viewId;
-  static final Set<String> _registeredViews = {};
 
   @override
   void initState() {
     super.initState();
     _isPlaying = widget.autoPlay;
-    _registerWebIFrame();
   }
 
   @override
@@ -44,43 +37,11 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.media.id != widget.media.id) {
       _isPlaying = widget.autoPlay;
-      _registerWebIFrame();
-    }
-  }
-
-  void _registerWebIFrame() {
-    if (!kIsWeb) return;
-    final sanitizedId = widget.media.externalId.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
-    _viewId = "player_${widget.media.platform.name}_${widget.media.id}_$sanitizedId";
-
-    if (!_registeredViews.contains(_viewId)) {
-      _registeredViews.add(_viewId);
-      // Register iframe with Flutter Web PlatformViewRegistry
-      // ignore: undefined_prefixed_name
-      ui_web.platformViewRegistry.registerViewFactory(_viewId, (int viewId) {
-        final iframe = html.IFrameElement()
-          ..src = widget.media.embedUrl
-          ..style.border = 'none'
-          ..style.width = '100%'
-          ..style.height = '100%'
-          ..allowFullscreen = true
-          ..allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-
-        if (widget.media.platform == SocialPlatform.instagram) {
-          iframe.style.overflow = "hidden";
-        }
-
-        return iframe;
-      });
     }
   }
 
   void _openInNewTab() {
-    try {
-      if (kIsWeb) {
-        js.context.callMethod('open', [widget.media.mediaUrl, '_blank']);
-      }
-    } catch (_) {}
+    WebAuthBridge.openExternalUrl(widget.media.mediaUrl);
   }
 
   @override
@@ -99,15 +60,53 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // If playing on web, show the interactive iframe player
-            if (_isPlaying && kIsWeb)
-              HtmlElementView(key: ValueKey(_viewId), viewType: _viewId)
-            else
-              // Thumbnail Poster with Play Overlay
-              GestureDetector(
+        child: _isPlaying
+            ? Column(
+                children: [
+                  // Non-overlapping control strip ABOVE the iframe so clicks are never swallowed on Web
+                  Container(
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF13131C),
+                      border: Border(bottom: BorderSide(color: AppTheme.borderSubtle)),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(media.platform.iconEmoji, style: const TextStyle(fontSize: 12)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${media.platform.displayName} • ${media.title}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white70),
+                          ),
+                        ),
+                        IconButton(
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(4),
+                          icon: const Icon(Icons.open_in_new, size: 15, color: Colors.white70),
+                          tooltip: "Open on ${media.platform.displayName}",
+                          onPressed: _openInNewTab,
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(4),
+                          icon: const Icon(Icons.pause_circle_outline, size: 16, color: AppTheme.appleBlue),
+                          tooltip: "Show Poster / Pause",
+                          onPressed: () {
+                            setState(() => _isPlaying = false);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(child: PlatformEmbeddedMediaView(media: media)),
+                ],
+              )
+            : GestureDetector(
                 onTap: () {
                   setState(() => _isPlaying = true);
                 },
@@ -260,40 +259,6 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
                   ],
                 ),
               ),
-
-            // Controls overlay when playing
-            if (_isPlaying)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.open_in_new, size: 16, color: Colors.white70),
-                      tooltip: "Open on ${media.platform.displayName}",
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black54,
-                        padding: const EdgeInsets.all(6),
-                      ),
-                      onPressed: _openInNewTab,
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 16, color: Colors.white70),
-                      tooltip: "Close Player",
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black54,
-                        padding: const EdgeInsets.all(6),
-                      ),
-                      onPressed: () {
-                        setState(() => _isPlaying = false);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }

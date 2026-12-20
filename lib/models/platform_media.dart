@@ -95,7 +95,7 @@ class PlatformMedia {
       case SocialPlatform.facebook:
         final encodedUrl = Uri.encodeComponent(mediaUrl);
         if (mediaUrl.contains("/reel/") || mediaUrl.contains("/videos/") || mediaUrl.contains("/watch")) {
-          return "https://www.facebook.com/plugins/video.php?href=$encodedUrl&show_text=false&autoplay=true";
+          return "https://www.facebook.com/plugins/video.php?href=$encodedUrl&show_text=false&autoplay=true&muted=true";
         }
         return "https://www.facebook.com/plugins/post.php?href=$encodedUrl&show_text=true";
       case SocialPlatform.twitter:

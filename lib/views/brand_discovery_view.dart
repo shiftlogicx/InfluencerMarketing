@@ -1,12 +1,18 @@
 import 'dart:ui';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/influencer.dart';
 import '../models/platform_media.dart';
 import '../services/app_state.dart';
+import '../services/inquiry_bridge_service.dart';
 import '../services/mock_data.dart';
 import '../services/web_auth_bridge.dart';
 import '../theme/app_theme.dart';
 import '../widgets/creator_media_header_carousel.dart';
+import '../widgets/inquiry_composer_dialog.dart';
+import '../widgets/spotlight_creator_page.dart';
+import 'influencer_detail_modal.dart';
 import 'omni_channel_inspector_view.dart';
 
 class BrandDiscoveryView extends StatefulWidget {
@@ -25,6 +31,15 @@ class BrandDiscoveryView extends StatefulWidget {
 
 class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
   final TextEditingController _searchController = TextEditingController();
+  final PageController _feedPageController = PageController();
+  final Map<int, GlobalKey<SpotlightCreatorPageState>> _spotlightKeys = {};
+  bool _isFeedMode = true; // Default to vertical swipe-up Spotlight Feed
+  bool _showBudgetDrawer = false;
+  int _currentFeedIndex = 0;
+  DateTime _lastWheelScrollAt = DateTime.fromMillisecondsSinceEpoch(0);
+  double _verticalDragAccum = 0.0;
+  bool _verticalDragTriggered = false;
+  bool _isAnimatingFeedPage = false;
 
   @override
   void initState() {
@@ -46,7 +61,43 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
   @override
   void dispose() {
     _searchController.dispose();
+    _feedPageController.dispose();
     super.dispose();
+  }
+
+  Future<void> _goToFeedPage(int index, int totalCount) async {
+    if (totalCount == 0 || _isAnimatingFeedPage) return;
+    final target = index.clamp(0, totalCount - 1);
+    if (target == _currentFeedIndex) return;
+    if (_feedPageController.hasClients) {
+      _isAnimatingFeedPage = true;
+      try {
+        await _feedPageController.animateToPage(
+          target,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+        );
+      } finally {
+        if (mounted) {
+          _isAnimatingFeedPage = false;
+        }
+      }
+    }
+  }
+
+  void _handleDesktopWheel(PointerSignalEvent event, int totalCount) {
+    if (event is! PointerScrollEvent || totalCount <= 1) return;
+    if (event.scrollDelta.dy.abs() < 16) return;
+
+    final now = DateTime.now();
+    if (now.difference(_lastWheelScrollAt).inMilliseconds < 480) return;
+    _lastWheelScrollAt = now;
+
+    if (event.scrollDelta.dy > 0 && _currentFeedIndex < totalCount - 1) {
+      _goToFeedPage(_currentFeedIndex + 1, totalCount);
+    } else if (event.scrollDelta.dy < 0 && _currentFeedIndex > 0) {
+      _goToFeedPage(_currentFeedIndex - 1, totalCount);
+    }
   }
 
   @override
@@ -56,10 +107,122 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isWide = screenWidth > 900;
 
+    if (_currentFeedIndex >= filtered.length && filtered.isNotEmpty) {
+      _currentFeedIndex = filtered.length - 1;
+    } else if (filtered.isEmpty) {
+      _currentFeedIndex = 0;
+    }
+
+    if (_isFeedMode) {
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+              _goToFeedPage(_currentFeedIndex + 1, filtered.length),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+              _goToFeedPage(_currentFeedIndex - 1, filtered.length),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              _spotlightKeys[_currentFeedIndex]?.currentState?.stepMedia(1),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+              _spotlightKeys[_currentFeedIndex]?.currentState?.stepMedia(-1),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Column(
+            children: [
+              _buildCompactStickyBar(state, filtered.length, isWide),
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(child: _buildEmptyState())
+                    : Listener(
+                        onPointerSignal: (ev) => _handleDesktopWheel(ev, filtered.length),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onVerticalDragStart: (_) {
+                            _verticalDragAccum = 0.0;
+                            _verticalDragTriggered = false;
+                          },
+                          onVerticalDragUpdate: (details) {
+                            if (_verticalDragTriggered || _isAnimatingFeedPage) return;
+                            _verticalDragAccum += details.delta.dy;
+                            if (_verticalDragAccum <= -48 && _currentFeedIndex < filtered.length - 1) {
+                              _verticalDragTriggered = true;
+                              _goToFeedPage(_currentFeedIndex + 1, filtered.length);
+                            } else if (_verticalDragAccum >= 48 && _currentFeedIndex > 0) {
+                              _verticalDragTriggered = true;
+                              _goToFeedPage(_currentFeedIndex - 1, filtered.length);
+                            }
+                          },
+                          onVerticalDragEnd: (details) {
+                            if (_verticalDragTriggered || _isAnimatingFeedPage) return;
+                            final vy = details.primaryVelocity ?? 0;
+                            if (vy < -220 && _currentFeedIndex < filtered.length - 1) {
+                              _verticalDragTriggered = true;
+                              _goToFeedPage(_currentFeedIndex + 1, filtered.length);
+                            } else if (vy > 220 && _currentFeedIndex > 0) {
+                              _verticalDragTriggered = true;
+                              _goToFeedPage(_currentFeedIndex - 1, filtered.length);
+                            }
+                          },
+                          child: Stack(
+                            children: [
+                              PageView.builder(
+                                controller: _feedPageController,
+                                scrollDirection: Axis.vertical,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: filtered.length,
+                              onPageChanged: (idx) {
+                                setState(() => _currentFeedIndex = idx);
+                              },
+                              itemBuilder: (ctx, idx) {
+                                final creator = filtered[idx];
+                                final pageKey = _spotlightKeys.putIfAbsent(
+                                  idx,
+                                  () => GlobalKey<SpotlightCreatorPageState>(),
+                                );
+                                return SpotlightCreatorPage(
+                                  key: pageKey,
+                                  creator: creator,
+                                  appState: state,
+                                  isActivePage: idx == _currentFeedIndex,
+                                  pageIndex: idx,
+                                  totalCount: filtered.length,
+                                  onOpenFullProfile: () {
+                                    state.recordProfileClick(creator, filtered);
+                                    InfluencerDetailModal.show(context, creator, state);
+                                  },
+                                  onPrevCreator: idx > 0
+                                      ? () => _goToFeedPage(idx - 1, filtered.length)
+                                      : null,
+                                  onNextCreator: idx < filtered.length - 1
+                                      ? () => _goToFeedPage(idx + 1, filtered.length)
+                                      : null,
+                                );
+                              },
+                            ),
+                            if (isWide && filtered.length > 1)
+                              Positioned(
+                                right: 8,
+                                top: 0,
+                                bottom: 0,
+                                child: Center(
+                                  child: _buildVerticalRail(filtered.length),
+                                ),
+                              ),
+                          ],
+                        ),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
         horizontal: isWide ? 32 : 16,
-        vertical: 24,
+        vertical: 20,
       ),
       child: Center(
         child: Container(
@@ -67,17 +230,7 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Clean Hero Header
-              _buildDiscoveryHero(),
-
-              const SizedBox(height: 22),
-
-              // Filter Controls Bar
-              _buildFilterControls(),
-
-              const SizedBox(height: 22),
-
-              // Results Header
+              // Compact Header Row + Grid/Feed Toggle
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -102,10 +255,16 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                       ),
                     ],
                   ),
+                  _buildViewModeToggle(),
                 ],
               ),
 
               const SizedBox(height: 16),
+
+              // Filter Controls Bar
+              _buildFilterControls(),
+
+              const SizedBox(height: 18),
 
               // Creators Grid & Split Master-Detail View
               if (filtered.isEmpty)
@@ -143,45 +302,388 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
     );
   }
 
-  Widget _buildDiscoveryHero() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceElevated,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.borderSubtle),
+  Widget _buildViewModeToggle() {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildModeChip(
+            icon: Icons.view_carousel_outlined,
+            label: 'Feed',
+            selected: _isFeedMode,
+            onTap: () => setState(() => _isFeedMode = true),
           ),
-          child: const Row(
+          _buildModeChip(
+            icon: Icons.grid_view_rounded,
+            label: 'Grid',
+            selected: !_isFeedMode,
+            onTap: () => setState(() => _isFeedMode = false),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeChip({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.appleBlue : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: selected ? Colors.white : AppTheme.textSecondary),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? Colors.white : AppTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVerticalRail(int totalCount) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.surface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppTheme.borderSubtle),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, blurRadius: 16, spreadRadius: 1),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: 'Previous Creator (↑)',
+            child: InkWell(
+              onTap: _currentFeedIndex > 0
+                  ? () => _goToFeedPage(_currentFeedIndex - 1, totalCount)
+                  : null,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: _currentFeedIndex > 0 ? AppTheme.surfaceElevated : Colors.transparent,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: _currentFeedIndex > 0 ? AppTheme.borderSubtle : Colors.white10,
+                  ),
+                ),
+                child: Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 18,
+                  color: _currentFeedIndex > 0 ? Colors.white : Colors.white24,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceElevated,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '${_currentFeedIndex + 1}/$totalCount',
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.appleBlue),
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...List.generate(totalCount.clamp(0, 8), (i) {
+            final isDotActive = i == _currentFeedIndex;
+            return GestureDetector(
+              onTap: () => _goToFeedPage(i, totalCount),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                margin: const EdgeInsets.symmetric(vertical: 2.5),
+                width: 6,
+                height: isDotActive ? 16 : 6,
+                decoration: BoxDecoration(
+                  color: isDotActive ? AppTheme.appleBlue : Colors.white24,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+          Tooltip(
+            message: 'Next Creator (↓)',
+            child: InkWell(
+              onTap: _currentFeedIndex < totalCount - 1
+                  ? () => _goToFeedPage(_currentFeedIndex + 1, totalCount)
+                  : null,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: _currentFeedIndex < totalCount - 1 ? AppTheme.appleBlue : Colors.transparent,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: _currentFeedIndex < totalCount - 1 ? AppTheme.appleBlue : Colors.white10,
+                  ),
+                ),
+                child: Icon(
+                  Icons.arrow_downward_rounded,
+                  size: 18,
+                  color: _currentFeedIndex < totalCount - 1 ? Colors.white : Colors.white24,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactStickyBar(AppState state, int resultCount, bool isWide) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 24 : 10,
+        vertical: isWide ? 10 : 8,
+      ),
+      decoration: const BoxDecoration(
+        color: AppTheme.surface,
+        border: Border(bottom: BorderSide(color: AppTheme.borderSubtle)),
+      ),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 1400),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.bolt, color: AppTheme.appleBlue, size: 13),
-              SizedBox(width: 6),
-              Text(
-                "REGIONAL MICRO-INFLUENCER DIRECTORY",
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.textSecondary, letterSpacing: 0.8),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: SizedBox(
+                      height: 36,
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (val) => state.setSearchQuery(val),
+                        style: const TextStyle(fontSize: 12.5, color: Colors.white),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                          hintText: isWide
+                              ? "Search creators, niches, collabs..."
+                              : "Search creators, niches...",
+                          hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textTertiary),
+                          prefixIcon: const Icon(Icons.search, size: 16),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear, size: 15),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    state.setSearchQuery("");
+                                  },
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (isWide) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 150,
+                      height: 36,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('sticky_city_${state.selectedCity}'),
+                        initialValue: state.selectedCity,
+                        isExpanded: true,
+                        dropdownColor: AppTheme.surfaceElevated,
+                        style: const TextStyle(fontSize: 12, color: Colors.white),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        ),
+                        items: MockData.cities.map((city) {
+                          return DropdownMenuItem(value: city, child: Text(city, overflow: TextOverflow.ellipsis));
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) state.setCity(val);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 170,
+                      height: 36,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('sticky_cat_${state.selectedCategory}'),
+                        initialValue: state.selectedCategory,
+                        isExpanded: true,
+                        dropdownColor: AppTheme.surfaceElevated,
+                        style: const TextStyle(fontSize: 12, color: Colors.white),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        ),
+                        items: MockData.categories.map((cat) {
+                          return DropdownMenuItem(value: cat, child: Text(cat, overflow: TextOverflow.ellipsis));
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) state.setCategory(val);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildBudgetButton(state, isWide: true),
+                  ],
+                  const SizedBox(width: 8),
+                  _buildViewModeToggle(),
+                ],
               ),
+              if (!isWide) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 104,
+                      height: 32,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('sticky_city_${state.selectedCity}'),
+                        initialValue: state.selectedCity,
+                        isExpanded: true,
+                        dropdownColor: AppTheme.surfaceElevated,
+                        style: const TextStyle(fontSize: 11.5, color: Colors.white),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        ),
+                        items: MockData.cities.map((city) {
+                          return DropdownMenuItem(value: city, child: Text(city, overflow: TextOverflow.ellipsis));
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) state.setCity(val);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: SizedBox(
+                        height: 32,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: MockData.categories.map((cat) {
+                            final isSelected = state.selectedCategory == cat;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(
+                                  cat,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isSelected ? Colors.white : AppTheme.textSecondary,
+                                  ),
+                                ),
+                                selected: isSelected,
+                                onSelected: (_) => state.setCategory(cat),
+                                selectedColor: AppTheme.appleBlue,
+                                backgroundColor: AppTheme.surfaceElevated,
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildBudgetButton(state, isWide: false),
+                  ],
+                ),
+              ],
+              if (_showBudgetDrawer) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      '$resultCount Creators',
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: RangeSlider(
+                        values: state.priceRange,
+                        min: 500,
+                        max: 20000,
+                        divisions: 39,
+                        activeColor: AppTheme.appleBlue,
+                        inactiveColor: AppTheme.surfaceHigh,
+                        onChanged: (newRange) => state.setPriceRange(newRange),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          "Regional Creators.\nDirect Collaboration.",
-          style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                fontSize: MediaQuery.of(context).size.width > 700 ? 46 : 32,
-              ),
-        ),
-        const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Text(
-            "Discover verified creators across Pune, Mumbai, Bangalore, and all major regional hubs. Connect directly with zero middleman commissions.",
-            style: Theme.of(context).textTheme.bodyLarge,
+      ),
+    );
+  }
+
+  Widget _buildBudgetButton(AppState state, {required bool isWide}) {
+    return InkWell(
+      onTap: () => setState(() => _showBudgetDrawer = !_showBudgetDrawer),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: isWide ? 36 : 32,
+        padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 8),
+        decoration: BoxDecoration(
+          color: _showBudgetDrawer ? AppTheme.appleBlue.withValues(alpha: 0.16) : AppTheme.surfaceElevated,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: _showBudgetDrawer ? AppTheme.appleBlue : AppTheme.borderSubtle,
           ),
         ),
-      ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              isWide
+                  ? '₹${state.priceRange.start.toInt()}–₹${state.priceRange.end.toInt()}'
+                  : 'Budget',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.appleGold),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              _showBudgetDrawer ? Icons.expand_less : Icons.expand_more,
+              size: 14,
+              color: Colors.white70,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -615,7 +1117,12 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                               height: 38,
                               child: ElevatedButton(
                                 onPressed: () {
-                                  widget.appState.unlockDirectContact(creator.id);
+                                  InquiryComposerDialog.show(
+                                    context,
+                                    appState: widget.appState,
+                                    creator: creator,
+                                    reelTitle: creator.topInstagramReel?.title,
+                                  );
                                 },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppTheme.appleBlue,
@@ -629,6 +1136,37 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ] else ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SizedBox(
+                              height: 38,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  InquiryBridgeService.openBrandedWhatsAppChat(
+                                    creator: creator,
+                                    brand: widget.appState.brandUser,
+                                    dealRef: widget.appState.getDealRefFor(creator.id),
+                                    reelTitle: creator.topInstagramReel?.title,
+                                  );
+                                },
+                                icon: const Icon(Icons.chat_bubble_outline, size: 13),
+                                label: const Text(
+                                  "WhatsApp",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.appleGreen,
+                                  foregroundColor: Colors.black,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
                                 ),
                               ),
                             ),
