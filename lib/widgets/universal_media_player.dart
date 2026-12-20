@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/platform_media.dart';
+import '../services/social_sync_service.dart';
 import '../services/web_auth_bridge.dart';
 import '../theme/app_theme.dart';
 import 'universal_media_player_mobile.dart'
@@ -49,6 +50,7 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
     final media = widget.media;
     final isInstagram = media.platform == SocialPlatform.instagram;
     final isYouTube = media.platform == SocialPlatform.youtube;
+    final canEmbed = SocialSyncService.isEmbeddableMedia(media);
 
     return Container(
       height: widget.height ?? 380,
@@ -60,7 +62,7 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: _isPlaying
+        child: (_isPlaying && canEmbed)
             ? Column(
                 children: [
                   // Non-overlapping control strip ABOVE the iframe so clicks are never swallowed on Web
@@ -108,7 +110,11 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
               )
             : GestureDetector(
                 onTap: () {
-                  setState(() => _isPlaying = true);
+                  if (canEmbed) {
+                    setState(() => _isPlaying = true);
+                  } else {
+                    _openInNewTab();
+                  }
                 },
                 child: Stack(
                   fit: StackFit.expand,

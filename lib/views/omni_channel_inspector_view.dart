@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../models/influencer.dart';
 import '../models/platform_media.dart';
 import '../services/app_state.dart';
+import '../services/social_sync_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/inquiry_composer_dialog.dart';
 import '../widgets/universal_media_player.dart';
 import '../widgets/universal_media_thumbnail.dart';
 
@@ -81,7 +83,7 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
                           Icon(Icons.play_circle_outline, size: 15, color: AppTheme.appleBlue),
                           SizedBox(width: 6),
                           Text(
-                            "LIVE MEDIA STREAM",
+                            "NOW PLAYING",
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -218,7 +220,7 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
                     if (creator.isChannelVerified) ...[
                       const SizedBox(width: 5),
                       const Tooltip(
-                        message: "Channel ownership verified via Bio Code or OAuth",
+                        message: "Verified creator account",
                         child: Icon(Icons.verified, size: 14, color: AppTheme.appleGreen),
                       ),
                     ],
@@ -362,21 +364,32 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
   }
 
   Widget _buildPlatformFilterTabs(Influencer creator) {
+    final available = SocialSyncService.availablePlatformsFor(creator.mediaFeed);
+    final activeFilter = (_selectedPlatformFilter != null && available.contains(_selectedPlatformFilter))
+        ? _selectedPlatformFilter
+        : null;
+    if (activeFilter != _selectedPlatformFilter) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _selectedPlatformFilter = null);
+      });
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           _buildFilterChip(null, "All Content (${creator.mediaFeed.length})"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.instagram, "📷 Reels"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.youtube, "▶️ Shorts"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.linkedin, "💼 LinkedIn"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.facebook, "📘 Facebook"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.twitter, "𝕏 Twitter"),
+          for (final p in available) ...[
+            const SizedBox(width: 6),
+            _buildFilterChip(
+              p,
+              p == SocialPlatform.instagram
+                  ? "📷 Reels"
+                  : (p == SocialPlatform.youtube
+                      ? "▶️ Shorts"
+                      : (p == SocialPlatform.twitter ? "𝕏 X" : "${p.iconEmoji} ${p.displayName}")),
+            ),
+          ],
         ],
       ),
     );
@@ -430,7 +443,7 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
           _buildRateRow("LinkedIn Sponsored Post", "₹${(creator.pricePerReel * 1.2).toInt()}"),
           const Divider(color: AppTheme.borderSubtle, height: 12),
           _buildRateRow(
-            "⚡ Omni-Bundle (IG + YT + LinkedIn)",
+            "All-in-One Bundle (IG + YT + LinkedIn)",
             "₹${(creator.pricePerReel * 2.8).toInt()}",
             isHighlight: true,
           ),
@@ -467,32 +480,80 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
   }
 
   Widget _buildContactCard(Influencer creator) {
+    final isUnlocked = widget.appState.isCreatorUnlocked(creator.id);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF161622),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.appleBlue.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: (isUnlocked ? AppTheme.appleGreen : AppTheme.appleBlue).withValues(alpha: 0.4),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.verified, size: 14, color: AppTheme.appleBlue),
-              SizedBox(width: 6),
-              Text(
-                "Creator Contact Details",
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _buildContactInfoRow(Icons.phone_android, "WhatsApp / Phone", creator.contactPrimary),
-          _buildContactInfoRow(Icons.email_outlined, "Work Email", creator.emailWork),
-          _buildContactInfoRow(Icons.pin_drop_outlined, "Studio / Area", "${creator.address}, ${creator.city}"),
-        ],
-      ),
+      child: isUnlocked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.check_circle, size: 14, color: AppTheme.appleGreen),
+                    SizedBox(width: 6),
+                    Text(
+                      "Creator Contact Details",
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _buildContactInfoRow(Icons.phone_android, "WhatsApp / Phone", creator.contactPrimary),
+                _buildContactInfoRow(Icons.email_outlined, "Work Email", creator.emailWork),
+                _buildContactInfoRow(Icons.pin_drop_outlined, "Studio / Area", "${creator.address}, ${creator.city}"),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.lock_outline, size: 14, color: AppTheme.appleBlue),
+                    SizedBox(width: 6),
+                    Text(
+                      "Direct Contact Details",
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  "Send an inquiry to reveal this creator's WhatsApp number, email, and address.",
+                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, height: 1.35),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      InquiryComposerDialog.show(
+                        context,
+                        appState: widget.appState,
+                        creator: creator,
+                        reelTitle: widget.appState.activePlayingMedia?.title ?? creator.topInstagramReel?.title,
+                        onCompleted: () {
+                          if (mounted) setState(() {});
+                        },
+                      );
+                    },
+                    icon: const Icon(Icons.send_rounded, size: 14),
+                    label: const Text("Send Inquiry • ₹0 FREE", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.appleBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 

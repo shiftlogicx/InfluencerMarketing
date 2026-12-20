@@ -185,8 +185,8 @@ class _BrandOnboardingFormState extends State<BrandOnboardingForm> {
                       const SizedBox(height: 3),
                       Text(
                         state.userEmail.isNotEmpty
-                            ? "Signed in via Google SSO (${state.userEmail}). Please complete these mandatory details to continue."
-                            : "Please complete these mandatory business details to discover regional creators.",
+                            ? "Signed in as ${state.userEmail}. Please complete these details to continue."
+                            : "Please complete these business details to discover regional creators.",
                         style: const TextStyle(fontSize: 12, color: Color(0xFF8E8E93), height: 1.35),
                       ),
                     ],

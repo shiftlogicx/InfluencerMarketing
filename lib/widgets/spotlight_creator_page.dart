@@ -1,10 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../models/influencer.dart';
 import '../models/platform_media.dart';
 import '../services/app_state.dart';
 import '../services/inquiry_bridge_service.dart';
+import '../services/social_sync_service.dart';
 import '../theme/app_theme.dart';
 import 'inquiry_composer_dialog.dart';
 import 'universal_media_player.dart';
@@ -247,26 +247,14 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Platform Tabs + Live Sync trigger
+          // Top Platform Tabs (only platforms with visible posts) + Live Sync trigger
           Row(
             children: [
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: [
-                      _buildPlatformTab(null, 'All (${creator.mediaFeed.length})', activeMedia),
-                      const SizedBox(width: 6),
-                      _buildPlatformTab(SocialPlatform.instagram, '📷 Reels', activeMedia),
-                      const SizedBox(width: 6),
-                      _buildPlatformTab(SocialPlatform.youtube, '▶️ Shorts', activeMedia),
-                      const SizedBox(width: 6),
-                      _buildPlatformTab(SocialPlatform.linkedin, '💼 LinkedIn', activeMedia),
-                      const SizedBox(width: 6),
-                      _buildPlatformTab(SocialPlatform.facebook, '📘 Facebook', activeMedia),
-                      const SizedBox(width: 6),
-                      _buildPlatformTab(SocialPlatform.twitter, '𝕏 X', activeMedia),
-                    ],
+                    children: _buildAvailablePlatformTabs(creator, activeMedia),
                   ),
                 ),
               ),
@@ -363,7 +351,7 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
                                         key: ValueKey('spotlight_player_${creator.id}_${item.id}'),
                                         media: item,
                                         height: double.infinity,
-                                        autoPlay: true,
+                                        autoPlay: false,
                                       )
                                     : ClipRRect(
                                         borderRadius: BorderRadius.circular(16),
@@ -508,6 +496,31 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildAvailablePlatformTabs(Influencer creator, PlatformMedia? activeMedia) {
+    final all = _orderedAllMedia;
+    final platforms = SocialSyncService.availablePlatformsFor(all);
+    final widgets = <Widget>[
+      _buildPlatformTab(null, 'All (${all.length})', activeMedia),
+    ];
+    if (platforms.length <= 1 && platforms.isNotEmpty) {
+      // Single platform available — show its clean label alongside All count without empty tabs
+      final p = platforms.first;
+      widgets.add(const SizedBox(width: 6));
+      widgets.add(_buildPlatformTab(p, '${p.iconEmoji} ${p.displayName}', activeMedia));
+      return widgets;
+    }
+    for (final p in platforms) {
+      final label = p == SocialPlatform.instagram
+          ? '📷 Reels'
+          : (p == SocialPlatform.youtube
+              ? '▶️ Shorts'
+              : (p == SocialPlatform.twitter ? '𝕏 X' : '${p.iconEmoji} ${p.displayName}'));
+      widgets.add(const SizedBox(width: 6));
+      widgets.add(_buildPlatformTab(p, label, activeMedia));
+    }
+    return widgets;
   }
 
   Widget _buildPlatformTab(SocialPlatform? platform, String label, PlatformMedia? activeMedia) {
@@ -938,7 +951,7 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
                             Text('Email: ${creator.emailWork}', style: const TextStyle(fontSize: 11.5, color: Colors.white70)),
                           ],
                         )
-                      : _buildBlurredContact(creator),
+                      : _buildPrivateContact(creator),
                 ),
               ],
             ),
@@ -1156,51 +1169,24 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
     );
   }
 
-  Widget _buildBlurredContact(Influencer creator) {
-    final cleanPhone = creator.contactPrimary.trim();
-    final phoneVisible = cleanPhone.length >= 4 ? cleanPhone.substring(0, 4) : '+91 ';
-    final phoneRest = cleanPhone.length > 4 ? cleanPhone.substring(4) : '98231 44521';
-
-    final cleanEmail = creator.emailWork.trim();
-    final emailVisible = cleanEmail.isNotEmpty ? cleanEmail.substring(0, cleanEmail.length >= 2 ? 2 : 1) : 'c';
-    final emailRest = cleanEmail.length > 2 ? cleanEmail.substring(2) : 'reator@work.in';
-
-    return Column(
+  Widget _buildPrivateContact(Influencer creator) {
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Creator Direct Coordinates (Blurred until Inquiry)',
-          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppTheme.textTertiary),
-        ),
-        const SizedBox(height: 5),
         Row(
           children: [
-            Text('WhatsApp: $phoneVisible', style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-            ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
-                child: Text(phoneRest, style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-              ),
+            Icon(Icons.lock_outline, size: 13, color: AppTheme.textTertiary),
+            SizedBox(width: 6),
+            Text(
+              'Direct Contact Details',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textTertiary),
             ),
           ],
         ),
-        const SizedBox(height: 2),
-        Row(
-          children: [
-            Text('Email: $emailVisible', style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-            Flexible(
-              child: ClipRect(
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
-                  child: Text(
-                    emailRest,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        SizedBox(height: 5),
+        Text(
+          'Send a quick inquiry below to view WhatsApp, phone, and email.',
+          style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, height: 1.35),
         ),
       ],
     );

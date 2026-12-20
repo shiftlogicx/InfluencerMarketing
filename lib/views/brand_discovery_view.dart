@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -116,14 +115,22 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
     if (_isFeedMode) {
       return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-              _goToFeedPage(_currentFeedIndex + 1, filtered.length),
-          const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-              _goToFeedPage(_currentFeedIndex - 1, filtered.length),
-          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-              _spotlightKeys[_currentFeedIndex]?.currentState?.stepMedia(1),
-          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-              _spotlightKeys[_currentFeedIndex]?.currentState?.stepMedia(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () {
+            if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) return;
+            _goToFeedPage(_currentFeedIndex + 1, filtered.length);
+          },
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () {
+            if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) return;
+            _goToFeedPage(_currentFeedIndex - 1, filtered.length);
+          },
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+            if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) return;
+            _spotlightKeys[_currentFeedIndex]?.currentState?.stepMedia(1);
+          },
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+            if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) return;
+            _spotlightKeys[_currentFeedIndex]?.currentState?.stepMedia(-1);
+          },
         },
         child: Focus(
           autofocus: true,
@@ -516,8 +523,8 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                       width: 150,
                       height: 36,
                       child: DropdownButtonFormField<String>(
-                        key: ValueKey('sticky_city_${state.selectedCity}'),
-                        initialValue: state.selectedCity,
+                        key: ValueKey('sticky_city_wide_${state.selectedCity}'),
+                        value: MockData.cities.contains(state.selectedCity) ? state.selectedCity : MockData.cities.first,
                         isExpanded: true,
                         dropdownColor: AppTheme.surfaceElevated,
                         style: const TextStyle(fontSize: 12, color: Colors.white),
@@ -539,7 +546,7 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                       height: 36,
                       child: DropdownButtonFormField<String>(
                         key: ValueKey('sticky_cat_${state.selectedCategory}'),
-                        initialValue: state.selectedCategory,
+                        value: state.selectedCategory,
                         isExpanded: true,
                         dropdownColor: AppTheme.surfaceElevated,
                         style: const TextStyle(fontSize: 12, color: Colors.white),
@@ -570,8 +577,8 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                       width: 104,
                       height: 32,
                       child: DropdownButtonFormField<String>(
-                        key: ValueKey('sticky_city_${state.selectedCity}'),
-                        initialValue: state.selectedCity,
+                        key: ValueKey('sticky_city_mobile_${state.selectedCity}'),
+                        value: MockData.cities.contains(state.selectedCity) ? state.selectedCity : MockData.cities.first,
                         isExpanded: true,
                         dropdownColor: AppTheme.surfaceElevated,
                         style: const TextStyle(fontSize: 11.5, color: Colors.white),
@@ -1080,7 +1087,7 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                       ),
                       child: isUnlocked
                           ? _buildUnlockedContactDetails(creator)
-                          : _buildBlurredContactPreview(creator),
+                          : _buildPrivateContactPreview(creator),
                     ),
 
                     const SizedBox(height: 10),
@@ -1184,16 +1191,8 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
     );
   }
 
-  // Natural blurred contact preview showing first initials + visible location
-  Widget _buildBlurredContactPreview(Influencer creator) {
-    final cleanPhone = creator.contactPrimary.trim();
-    final phoneVisible = cleanPhone.length >= 4 ? cleanPhone.substring(0, 4) : "+91 ";
-    final phoneRest = cleanPhone.length > 4 ? cleanPhone.substring(4) : "98231 44521";
-
-    final cleanEmail = creator.emailWork.trim();
-    final emailVisible = cleanEmail.isNotEmpty ? cleanEmail.substring(0, cleanEmail.length >= 2 ? 2 : 1) : "c";
-    final emailRest = cleanEmail.length > 2 ? cleanEmail.substring(2) : "reator@work.in";
-
+  // Privacy-safe contact preview (never leaks real contact values under CSS/image blur)
+  Widget _buildPrivateContactPreview(Influencer creator) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1202,10 +1201,10 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
           children: [
             const Row(
               children: [
-                Icon(Icons.contact_mail_outlined, size: 12, color: AppTheme.textTertiary),
+                Icon(Icons.lock_outline, size: 12, color: AppTheme.textTertiary),
                 SizedBox(width: 5),
                 Text(
-                  "Creator Contact",
+                  "Direct Contact",
                   style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppTheme.textTertiary),
                 ),
               ],
@@ -1217,34 +1216,9 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
           ],
         ),
         const SizedBox(height: 6),
-        Row(
-          children: [
-            Text("Phone: $phoneVisible", style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-            ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
-                child: Text(phoneRest, style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Row(
-          children: [
-            Text("Email: $emailVisible", style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-            Flexible(
-              child: ClipRect(
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
-                  child: Text(
-                    emailRest,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        const Text(
+          "Send a quick inquiry to view WhatsApp, phone, and email.",
+          style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, height: 1.3),
         ),
       ],
     );

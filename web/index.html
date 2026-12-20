@@ -4,7 +4,7 @@
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="influencer.io — Regional micro-influencer lead-generation marketplace connecting local brands with regional creators.">
   
   <!-- Apple Meta Tags -->
@@ -108,11 +108,86 @@
       console.warn("Firebase initialization notice:", e);
     }
 
-    // Google SSO Popup
-    window.triggerGoogleSSO = function(callbackName) {
+    // Helper to convert Firebase Auth error codes into friendly messages
+    function _formatFirebaseAuthError(error) {
+      var code = (error && error.code) ? error.code : "";
+      if (code === "auth/unauthorized-domain") {
+        var host = window.location.hostname || "this domain";
+        return "Sign-in is not enabled for " + host + ". Add \"" + host + "\" to Firebase Authentication → Settings → Authorized domains.";
+      }
+      if (code === "auth/popup-blocked") {
+        return "Pop-up was blocked by your browser. Redirecting to Google Sign-In...";
+      }
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        return "Google sign-in window was closed before finishing. Please try again.";
+      }
+      if (code === "auth/network-request-failed") {
+        return "Network error while contacting Google. Please check your connection and try again.";
+      }
+      if (code === "auth/account-exists-with-different-credential") {
+        return "An account already exists with this email using a different sign-in method.";
+      }
+      if (code === "auth/operation-not-allowed") {
+        return "Google Sign-In is currently disabled for this project. Enable it in Firebase Authentication.";
+      }
+      return (error && error.message) ? error.message : "Could not complete Google Sign-In. Please try again.";
+    }
+
+    // Track pending redirect result if popup fell back to redirect
+    window.__pendingGoogleAuthResult = null;
+    try {
+      if (typeof firebase !== 'undefined' && firebase.auth) {
+        firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function() {});
+        firebase.auth().getRedirectResult().then(function(result) {
+          if (result && result.user && result.user.email) {
+            var user = result.user;
+            var pendingRole = "";
+            try { pendingRole = sessionStorage.getItem("influencer_io_pending_role") || ""; sessionStorage.removeItem("influencer_io_pending_role"); } catch (_) {}
+            window.__pendingGoogleAuthResult = JSON.stringify({
+              status: "success",
+              email: user.email,
+              displayName: user.displayName || user.email.split('@')[0],
+              photoURL: user.photoURL || "",
+              uid: user.uid,
+              role: pendingRole
+            });
+          }
+        }).catch(function(error) {
+          console.warn("Google redirect sign-in notice:", error);
+          try { sessionStorage.removeItem("influencer_io_pending_role"); } catch (_) {}
+          window.__pendingGoogleAuthResult = JSON.stringify({
+            status: "error",
+            code: error.code || "",
+            message: _formatFirebaseAuthError(error)
+          });
+        });
+      }
+    } catch (e) {
+      console.warn("Firebase redirect check notice:", e);
+    }
+
+    window.consumePendingGoogleAuthResult = function() {
+      var res = window.__pendingGoogleAuthResult;
+      window.__pendingGoogleAuthResult = null;
+      return res;
+    };
+
+    window.triggerGoogleSignOut = function() {
+      try {
+        if (typeof firebase !== 'undefined' && firebase.auth) {
+          firebase.auth().signOut().catch(function() {});
+        }
+      } catch (_) {}
+    };
+
+    // Google Sign-In Popup (with automatic redirect fallback when popups are blocked)
+    window.triggerGoogleSSO = function(callbackName, preferredRole) {
       if (typeof firebase === 'undefined' || !firebase.auth) {
         if (window[callbackName]) {
-          window[callbackName](JSON.stringify({ status: "sdk_unavailable" }));
+          window[callbackName](JSON.stringify({
+            status: "sdk_unavailable",
+            message: "Google Sign-In failed to load. Please disable ad blockers or refresh and try again."
+          }));
         }
         return;
       }
@@ -120,6 +195,15 @@
       provider.setCustomParameters({ prompt: 'select_account' });
       firebase.auth().signInWithPopup(provider).then(function(result) {
         var user = result.user;
+        if (!user || !user.email) {
+          if (window[callbackName]) {
+            window[callbackName](JSON.stringify({
+              status: "error",
+              message: "Google did not return an email address for your account."
+            }));
+          }
+          return;
+        }
         if (window[callbackName]) {
           window[callbackName](JSON.stringify({
             status: "success",
@@ -130,12 +214,29 @@
           }));
         }
       }).catch(function(error) {
-        console.warn("Google SSO signin notice:", error);
+        var code = (error && error.code) ? error.code : "";
+        console.warn("Google Sign-In notice:", code, error);
+        if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+          try {
+            if (preferredRole) sessionStorage.setItem("influencer_io_pending_role", preferredRole);
+          } catch (_) {}
+          if (window[callbackName]) {
+            window[callbackName](JSON.stringify({
+              status: "redirecting",
+              code: code,
+              message: "Pop-up blocked — redirecting to Google Sign-In..."
+            }));
+          }
+          firebase.auth().signInWithRedirect(provider).catch(function(redirErr) {
+            console.warn("Google redirect fallback failed:", redirErr);
+          });
+          return;
+        }
         if (window[callbackName]) {
           window[callbackName](JSON.stringify({
             status: "error",
-            code: error.code,
-            message: error.message
+            code: code,
+            message: _formatFirebaseAuthError(error)
           }));
         }
       });
@@ -302,7 +403,7 @@
       <span class="loading-logo-pill">PRO</span>
     </div>
     <div class="loading-spinner"></div>
-    <div class="loading-tagline">Initializing regional creator engine...</div>
+    <div class="loading-tagline">Loading influencer.io...</div>
   </div>
 
   <script>

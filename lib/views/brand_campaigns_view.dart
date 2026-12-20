@@ -100,7 +100,7 @@ class _BrandCampaignsViewState extends State<BrandCampaignsView> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          "Create inauguration or launch campaigns with linked creators, share a common QR code pass, verify attending guests, and track turnaround ratios.",
+                          "Create inauguration or launch campaigns with linked creators, share a common event QR code, verify attending guests, and track turnaround ratios.",
                           style: TextStyle(color: AppTheme.textSecondary, fontSize: 13.5, height: 1.45),
                         ),
                       ],
@@ -297,7 +297,7 @@ class _BrandCampaignsViewState extends State<BrandCampaignsView> {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: const Text(
-              "Launch your first store inauguration or brand event, link an onboarded creator, generate a common QR pass to hand over to them, and verify attending guests right at your venue.",
+              "Launch your first store inauguration or brand event, link an onboarded creator, generate a common QR code to share with them, and verify attending guests right at your venue.",
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.5),
             ),
@@ -775,7 +775,7 @@ class _CreateCampaignDialogState extends State<_CreateCampaignDialog> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  "Link an onboarded creator and generate a common QR code pass to hand out for your inauguration or event.",
+                  "Link an onboarded creator and generate a common QR code to share for your inauguration or event.",
                   style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
                 ),
                 const SizedBox(height: 18),
@@ -959,7 +959,7 @@ class _CampaignQrPassDialog extends StatelessWidget {
                 children: [
                   const Expanded(
                     child: Text(
-                      "Common Campaign QR Pass",
+                      "Common Campaign QR Code",
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
@@ -1028,7 +1028,7 @@ class _CampaignQrPassDialog extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      "Hand over this common QR code physically or share the token with ${campaign.influencerName} (${campaign.influencerPhone}). Every customer sent by the creator presents this QR code at ${campaign.venue}, and your team matches it in Verify Guest QR.",
+                      "Share this QR code physically or digitally with ${campaign.influencerName} (${campaign.influencerPhone}). Every customer sent by the creator presents this QR code at ${campaign.venue}, and your team checks them in using Verify Guest QR.",
                       style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.45),
                     ),
                   ],

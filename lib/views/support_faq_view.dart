@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/app_state.dart';
+import '../services/web_auth_bridge.dart';
 import '../theme/app_theme.dart';
 
 class SupportFaqView extends StatefulWidget {
@@ -193,7 +194,21 @@ class _SupportFaqViewState extends State<SupportFaqView> {
     required String actionLabel,
     required Color accentColor,
   }) {
-    return Container(
+    return InkWell(
+      onTap: () {
+        if (actionLabel.contains('@')) {
+          WebAuthBridge.openExternalUrl('mailto:$actionLabel');
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppTheme.appleBlue,
+              content: Text("Reach our team anytime at shiftlogiciq@gmail.com for $title."),
+            ),
+          );
+        }
+      },
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.surface,
@@ -249,6 +264,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
           )
         ],
       ),
+    ),
     );
   }
 
@@ -260,8 +276,8 @@ class _SupportFaqViewState extends State<SupportFaqView> {
               "a": "influencer.io is a zero-commission marketplace. Once you send an inquiry to a creator, you unlock their direct Phone, WhatsApp, email, and social handles. There are no middleman agency fees or escrow deductions."
             },
             {
-              "q": "Why are contact details initially blurred on the discover feed?",
-              "a": "Creators on our platform are vetted regional micro-influencers. Contact details are kept private until an inquiry is sent to shield them from scrapers and spam, ensuring only genuine brands initiate communication."
+              "q": "Why are creator contact details hidden initially?",
+              "a": "Creators on our platform are vetted regional micro-influencers. Contact details stay private until you send an inquiry, shielding them from spam so only genuine brands start conversations."
             },
             {
               "q": "How much does it cost to send an inquiry to a creator?",
@@ -287,7 +303,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
             },
             {
               "q": "How do Brand View and Lead Alert notifications work?",
-              "a": "Whenever a verified brand searches your niche and views your profile, our notification engine logs the inquiry and dispatches a real-time lead alert to your dashboard and WhatsApp, allowing you to connect directly with the hiring manager."
+              "a": "Whenever a verified brand searches your niche and views your profile, we instantly log the activity and send a real-time alert to your dashboard and WhatsApp."
             },
             {
               "q": "Do I have to pay any commission on deals I close with brands?",
@@ -295,7 +311,7 @@ class _SupportFaqViewState extends State<SupportFaqView> {
             },
             {
               "q": "Are my personal phone number and personal email visible to the public?",
-              "a": "No. All contact details are blurred on the public marketplace until a verified brand initiates an inquiry."
+              "a": "No. All contact details stay private until a verified brand sends you an inquiry."
             },
             {
               "q": "What is the Burgundy VIP Membership?",

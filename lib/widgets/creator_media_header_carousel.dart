@@ -47,28 +47,8 @@ class _CreatorMediaHeaderCarouselState extends State<CreatorMediaHeaderCarousel>
     final tw = creator.topTwitterPost;
     if (tw != null) slides.add(tw);
 
-    // Fallback if empty
-    if (slides.isEmpty) {
-      if (creator.mediaFeed.isNotEmpty) {
-        slides.addAll(creator.mediaFeed.take(4));
-      } else {
-        slides.add(
-          PlatformMedia(
-            id: "${creator.id}_default_ig",
-            platform: SocialPlatform.instagram,
-            title: "${creator.name} • Trending Reel",
-            mediaUrl: "https://instagram.com",
-            thumbnailUrl: creator.portfolioImages.isNotEmpty
-                ? creator.portfolioImages[0]
-                : "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
-            externalId: "default",
-            viewsMetric: "1.2M views",
-            isFeatured: true,
-          ),
-        );
-      }
-    }
-    return slides;
+    // Keep strictly valid, embeddable slides — never show dead/blank placeholders
+    return slides.where((m) => m.externalId.isNotEmpty && m.externalId != 'default').toList();
   }
 
   @override
@@ -81,6 +61,45 @@ class _CreatorMediaHeaderCarouselState extends State<CreatorMediaHeaderCarousel>
   Widget build(BuildContext context) {
     final slides = _getCarouselSlides(widget.influencer);
     final creator = widget.influencer;
+
+    if (slides.isEmpty) {
+      final fallbackImage = creator.portfolioImages.isNotEmpty
+          ? creator.portfolioImages[0]
+          : "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80";
+      return InkWell(
+        onTap: widget.onCardTapped,
+        child: SizedBox(
+          height: 200,
+          width: double.infinity,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                fallbackImage,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1B1B26)),
+              ),
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Text(
+                    "₹${creator.pricePerReel.toInt()} / reel",
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return SizedBox(
       height: 200,

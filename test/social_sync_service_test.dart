@@ -93,7 +93,7 @@ void main() {
       expect(tw!.externalId, '1759283749123');
     });
 
-    test('prioritizes optional featured URL over defaults while keeping fallbacks', () {
+    test('prioritizes optional featured URL and excludes dead/broken default placeholders', () {
       final withFeatured = sampleCreator.copyWith(
         socialLinks: {
           ...sampleCreator.socialLinks,
@@ -106,7 +106,16 @@ void main() {
       expect(updatedCreator.topInstagramReel, isNotNull);
       expect(updatedCreator.topInstagramReel!.externalId, 'CUSTOMREEL99');
       expect(updatedCreator.topYouTubeVideo, isNotNull);
-      expect(updatedCreator.topFacebookPost, isNotNull);
+      expect(updatedCreator.topFacebookPost, isNull);
+      expect(updatedCreator.topLinkedInPost, isNull);
+      expect(updatedCreator.topTwitterPost, isNull);
+
+      final defaultOnlyFeed = SocialSyncService.buildMediaFeedForCreator(sampleCreator);
+      expect(defaultOnlyFeed.every(SocialSyncService.isEmbeddableMedia), isTrue);
+      expect(
+        SocialSyncService.availablePlatformsFor(defaultOnlyFeed),
+        equals([SocialPlatform.youtube]),
+      );
     });
 
     test('validates verification code, verified status, and unique handle normalization', () {

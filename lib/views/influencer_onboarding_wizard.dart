@@ -39,6 +39,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
   late TextEditingController _emailWorkController;
   final TextEditingController _otpController = TextEditingController();
   bool _isPhoneVerified = false;
+  String _verifiedPhone = "";
   bool _isSendingOtp = false;
   String? _pendingOtpCode;
   String? _otpStatusMessage;
@@ -93,7 +94,8 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     _nameController = TextEditingController(text: creator.name);
     _ageController = TextEditingController(text: creator.age.toString());
     _addressController = TextEditingController(text: creator.address);
-    _selectedCity = creator.city;
+    final validCities = MockData.cities.where((c) => c != "All Locations").toList();
+    _selectedCity = validCities.contains(creator.city) ? creator.city : validCities.first;
     _selectedState = creator.state;
 
     _phonePrimaryController = TextEditingController(text: creator.contactPrimary);
@@ -118,13 +120,27 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     _featuredXController = TextEditingController(text: creator.socialLinks['featured_x'] ?? "");
 
     _isPhoneVerified = creator.socialLinks['verified_phone'] == 'true';
+    _verifiedPhone = _isPhoneVerified ? _phonePrimaryController.text.trim() : "";
+    _phonePrimaryController.addListener(() {
+      final current = _phonePrimaryController.text.trim();
+      if (_isPhoneVerified && current != _verifiedPhone) {
+        setState(() {
+          _isPhoneVerified = false;
+          _verifiedPhone = "";
+          _pendingOtpCode = null;
+          _otpStatusMessage = null;
+        });
+      }
+    });
     _verificationCode = creator.verificationCode;
     for (final platform in SocialPlatform.values) {
       final m = creator.verificationMethodFor(platform);
       if (m != null) _verifiedMethods[platform] = m;
     }
 
-    _category = creator.category;
+    _category = MockData.onboardingCategories.contains(creator.category)
+        ? creator.category
+        : MockData.onboardingCategories.first;
     _priceController = TextEditingController(text: creator.pricePerReel.toInt().toString());
     _collabs = List.from(creator.collabs);
     _portfolioImages = List.from(creator.portfolioImages);
@@ -232,8 +248,8 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
         _isSendingOtp = false;
         _pendingOtpCode = null;
         _otpStatusMessage = res['status'] == 'not_configured'
-            ? "WhatsApp OTP API secrets are not configured on Supabase yet; your number will still be saved."
-            : (res['message']?.toString() ?? "Could not send WhatsApp OTP.");
+            ? "Couldn't send a verification code right now. You can still save your number and continue."
+            : (res['message']?.toString() ?? "Could not send WhatsApp code right now.");
         _otpStatusIsError = true;
       });
     }
@@ -244,6 +260,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     if (_pendingOtpCode != null && entered == _pendingOtpCode) {
       setState(() {
         _isPhoneVerified = true;
+        _verifiedPhone = _phonePrimaryController.text.trim();
         _pendingOtpCode = null;
         _otpStatusMessage = "Phone number verified via WhatsApp OTP!";
         _otpStatusIsError = false;
@@ -343,7 +360,6 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
       lastSyncedAt: DateTime.now(),
     );
 
-    await widget.appState.updateActiveInfluencer(updated);
     widget.appState.completeCreatorOnboarding(updated);
 
     if (!mounted) return;
@@ -357,7 +373,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
         content: Text(
           updated.isChannelVerified
               ? "Verified Creator profile published to top feed!"
-              : "Profile published! Complete Bio-Code or OAuth verification to unlock the Verified Badge.",
+              : "Profile published! Verify a social channel to unlock your Verified Badge.",
           style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
         ),
       ),
@@ -432,8 +448,8 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
                     Expanded(
                       child: Text(
                         creator.isChannelVerified
-                            ? "Verified Badge Active (${creator.verifiedPlatforms.map((p) => p.displayName).join(', ')}): Ranked in top Paid/Gold feeds."
-                            : "Verified Badge Pending: Verify 1 channel via Bio-Code (${creator.verificationCode}) or OAuth to rank in top Paid/Gold feeds.",
+                            ? "Verified Badge Active (${creator.verifiedPlatforms.map((p) => p.displayName).join(', ')}): Ranked higher in brand searches."
+                            : "Verified Badge Pending: Verify 1 social channel (code: ${creator.verificationCode}) to boost your ranking in brand searches.",
                         style: const TextStyle(fontSize: 12, color: Colors.white70),
                       ),
                     ),
@@ -907,7 +923,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
                   suffixIcon: widget.appState.userEmail.isNotEmpty &&
                           widget.appState.userEmail.toLowerCase() == _emailWorkController.text.trim().toLowerCase()
                       ? const Tooltip(
-                          message: "Verified via Google SSO",
+                          message: "Verified with Google",
                           child: Icon(Icons.verified, color: AppTheme.appleGreen, size: 18),
                         )
                       : null,

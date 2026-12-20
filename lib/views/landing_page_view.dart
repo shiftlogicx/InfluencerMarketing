@@ -257,12 +257,48 @@ class _LandingPageViewState extends State<LandingPageView> {
               ],
             ),
 
-          // Right Pill CTA ("Sign In with SSO")
-          _neonPillButton(
-            label: "Sign In with SSO",
-            icon: Icons.login_rounded,
-            onPressed: () => AuthSsoDialog.show(context, widget.appState),
-            compact: !isWide,
+          // Right Separate Brand & Creator Sign-In Pills
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _neonPillButton(
+                label: isWide ? "Brand Sign In" : "Brand",
+                icon: Icons.business_center_outlined,
+                onPressed: () => AuthSsoDialog.showBrandSignIn(context, widget.appState),
+                compact: !isWide,
+              ),
+              SizedBox(width: isWide ? 8 : 6),
+              InkWell(
+                onTap: () => AuthSsoDialog.showCreatorSignIn(context, widget.appState),
+                borderRadius: BorderRadius.circular(9999),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWide ? 16 : 10,
+                    vertical: isWide ? 11 : 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.appleGold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(9999),
+                    border: Border.all(color: AppTheme.appleGold, width: 1.2),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.stars, size: 14, color: AppTheme.appleGold),
+                      const SizedBox(width: 5),
+                      Text(
+                        isWide ? "Creator Sign In" : "Creator",
+                        style: TextStyle(
+                          fontSize: isWide ? 13 : 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -455,16 +491,12 @@ class _LandingPageViewState extends State<LandingPageView> {
                         label: "I'm a Brand Looking to Hire",
                         icon: Icons.business_center_outlined,
                         onPressed: () {
-                          AuthSsoDialog.show(context, widget.appState, targetRole: 'brand', onCompleted: () {
-                            widget.appState.enterAppWithRole('brand');
-                          });
+                          AuthSsoDialog.showBrandSignIn(context, widget.appState);
                         },
                       ),
                       InkWell(
                         onTap: () {
-                          AuthSsoDialog.show(context, widget.appState, targetRole: 'influencer', onCompleted: () {
-                            widget.appState.enterAppWithRole('influencer');
-                          });
+                          AuthSsoDialog.showCreatorSignIn(context, widget.appState);
                         },
                         borderRadius: BorderRadius.circular(9999),
                         child: Container(
@@ -546,7 +578,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                           const SizedBox(width: 18),
                           const Text("Unlocked Contacts", style: TextStyle(fontSize: 12, color: Colors.white54)),
                           const SizedBox(width: 18),
-                          const Text("Lead Engine", style: TextStyle(fontSize: 12, color: Colors.white54)),
+                          const Text("Lead Inbox", style: TextStyle(fontSize: 12, color: Colors.white54)),
                         ],
                       ],
                     ),
@@ -607,7 +639,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                                 border: Border.all(color: _lavender.withValues(alpha: 0.4)),
                               ),
                               child: const Center(
-                                child: Text("Geo Radar Active", style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600)),
+                                child: Text("Local Discovery Active", style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600)),
                               ),
                             ),
                           ],
@@ -660,7 +692,7 @@ class _LandingPageViewState extends State<LandingPageView> {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            "Inspect video reels, unblur WhatsApp numbers & send inquiries for ₹0.",
+                            "Watch video reels, connect on WhatsApp & send inquiries for ₹0.",
                             style: TextStyle(fontSize: 11, color: Colors.white60, height: 1.35),
                           ),
                         ],
@@ -1074,9 +1106,9 @@ class _LandingPageViewState extends State<LandingPageView> {
       ),
       (
         icon: Icons.verified_user_outlined,
-        title: "Google SSO & Verified Brands",
+        title: "Quick Sign-In & Verified Brands",
         desc: "Instant Google Single Sign-On for brands & creators with mandatory first-time business verification.",
-        kpi1: ("Auth Flow", "Google SSO"),
+        kpi1: ("Sign-In", "With Google"),
         kpi2: ("Brand Check", "Mandatory"),
         kpi3: ("Onboarding", "< 60s"),
         listTitle: "Verified Brand Profile Fields",
@@ -1084,10 +1116,10 @@ class _LandingPageViewState extends State<LandingPageView> {
       ),
       (
         icon: Icons.send,
-        title: "Direct Inquiries & Lead Radar",
-        desc: "Send direct inquiries at ₹0 promo. Creators see blurred location views & instant unblurred inquiries.",
+        title: "Direct Inquiries & Lead Alerts",
+        desc: "Send direct inquiries at ₹0 promo. Creators get instant alerts and see your business details on every inquiry.",
         kpi1: ("Inquiry Fee", "₹0 FREE"),
-        kpi2: ("Privacy Blur", "Active"),
+        kpi2: ("Privacy First", "Active"),
         kpi3: ("Lead Sync", "Real-Time"),
         listTitle: "Two-Tier Lead Visibility",
         items: ["Profile Views: Initials + Location", "Direct Inquiries: Full Phone Unlocked", "Instant Creator Feed Alerts", "Saved Unlocked Contacts Vault"],
@@ -1516,7 +1548,7 @@ class _LandingPageViewState extends State<LandingPageView> {
       ("D2C & FASHION BRANDS", "Partner with hyper-local style & lifestyle creators who convert regional audiences fast."),
       ("MARKETING AGENCIES", "Build regional creator shortlists in minutes and export direct WhatsApp contacts cleanly."),
       ("TECH & GADGET LAUNCHES", "Send review units to trusted regional tech reviewers across Pune, Mumbai & Bengaluru."),
-      ("TALENT & CREATOR STUDIOS", "Claim your early access Gold Pass and capture inbound brand leads directly."),
+      ("TALENT & CREATOR STUDIOS", "Claim your free early access Gold plan and receive direct brand inquiries."),
     ];
 
     return Container(
@@ -1750,8 +1782,8 @@ class _LandingPageViewState extends State<LandingPageView> {
   Widget _buildFaqSection(BuildContext context, bool isWide) {
     final faqs = [
       (
-        "How does Brand Google SSO & onboarding work?",
-        "Click Sign In with SSO as a Brand to sign in securely via Google. On your first login, we collect your mandatory business name, physical address, your name, and mobile number (email ID is optional) before unlocking discovery."
+        "How does Brand sign-in & onboarding work?",
+        "Click Sign In as a Brand to continue with Google. On your first login, enter your business name, address, your name, and mobile number (email is optional) before exploring creators."
       ),
       (
         "How much does it cost to send an inquiry to a creator?",
@@ -1767,7 +1799,7 @@ class _LandingPageViewState extends State<LandingPageView> {
       ),
       (
         "How fast can a brand launch a local campaign?",
-        "Under 2 minutes: sign in with Google SSO, complete your business profile, filter creators by neighborhood & reel rate, and message them directly."
+        "Under 2 minutes: sign in with Google, complete your business profile, filter creators by neighborhood & reel rate, and message them directly."
       ),
     ];
 
@@ -1929,9 +1961,32 @@ class _LandingPageViewState extends State<LandingPageView> {
                 alignment: WrapAlignment.center,
                 children: [
                   _neonPillButton(
-                    label: "Sign In with Google SSO",
-                    icon: Icons.login_rounded,
-                    onPressed: () => AuthSsoDialog.show(context, widget.appState),
+                    label: "Brand Sign In",
+                    icon: Icons.business_center_outlined,
+                    onPressed: () => AuthSsoDialog.showBrandSignIn(context, widget.appState),
+                  ),
+                  InkWell(
+                    onTap: () => AuthSsoDialog.showCreatorSignIn(context, widget.appState),
+                    borderRadius: BorderRadius.circular(9999),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: AppTheme.appleGold.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(9999),
+                        border: Border.all(color: AppTheme.appleGold, width: 1.2),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.stars, size: 15, color: AppTheme.appleGold),
+                          SizedBox(width: 7),
+                          Text(
+                            "Creator Sign In",
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -2016,8 +2071,8 @@ class _LandingPageViewState extends State<LandingPageView> {
                       children: [
                         const Text("Get Started", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
                         const SizedBox(height: 14),
-                        _footerLink("Brand Google SSO", () => AuthSsoDialog.show(context, widget.appState, targetRole: 'brand')),
-                        _footerLink("Creator Google SSO", () => AuthSsoDialog.show(context, widget.appState, targetRole: 'influencer')),
+                        _footerLink("Brand Sign In", () => AuthSsoDialog.show(context, widget.appState, targetRole: 'brand')),
+                        _footerLink("Creator Sign In", () => AuthSsoDialog.show(context, widget.appState, targetRole: 'influencer')),
                         _footerLink("Explore Directory", () => widget.appState.enterAppWithRole('brand')),
                         _footerLink("Support: shiftlogiciq@gmail.com", () {}),
                       ],

@@ -199,7 +199,7 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
                         Icon(Icons.verified_outlined, size: 13, color: AppTheme.appleGreen),
                         SizedBox(width: 6),
                         Text(
-                          'Branded Message Preview (Double-Ping Attribution)',
+                          'Message Preview (Sent via WhatsApp)',
                           style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppTheme.appleGreen),
                         ),
                       ],

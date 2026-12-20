@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pulse_logo.dart';
+import 'auth_sso_dialog.dart';
 import 'brand_campaigns_view.dart';
 import 'brand_discovery_view.dart';
 import 'brand_onboarding_modal.dart';
@@ -360,91 +361,173 @@ class _HomeShellState extends State<HomeShell> {
                   const SizedBox(width: 12),
                 ],
 
-                // Switch Persona Button
-                InkWell(
-                  onTap: () {
-                    state.switchRole(isBrand ? 'influencer' : 'brand');
-                    setState(() => _selectedTabIndex = 0);
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 8, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceElevated,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.borderSubtle),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.swap_horiz, size: 15, color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold),
-                        const SizedBox(width: 4),
-                        Text(
-                          isWide
-                              ? (isBrand ? "Switch to Creator" : "Switch to Brand")
-                              : (isBrand ? "Creator" : "Brand"),
-                          style: const TextStyle(fontSize: 11.5, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                SizedBox(width: isWide ? 12 : 6),
-
-                // User Profile & Settings Button
-                InkWell(
-                  onTap: () {
-                    ProfileSettingsModal.show(context, state);
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 7, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceElevated,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.borderSubtle),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (state.userPhotoUrl.isNotEmpty)
-                          CircleAvatar(
-                            radius: 9,
-                            backgroundImage: NetworkImage(state.userPhotoUrl),
-                          )
-                        else
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Center(
-                              child: Text(
-                                "G",
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.blue),
-                              ),
-                            ),
-                          ),
-                        if (isWide && state.userEmail.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 140),
-                            child: Text(
-                              state.userEmail,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
-                            ),
+                // Preview Switcher (only shown to signed-out visitors; authenticated users stay locked to their account role)
+                if (!state.isAuthenticated) ...[
+                  InkWell(
+                    onTap: () {
+                      state.switchRole(isBrand ? 'influencer' : 'brand');
+                      setState(() => _selectedTabIndex = 0);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 8, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceElevated,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.borderSubtle),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.swap_horiz, size: 15, color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold),
+                          const SizedBox(width: 4),
+                          Text(
+                            isWide
+                                ? (isBrand ? "Preview Creator" : "Preview Brand")
+                                : (isBrand ? "Creator" : "Brand"),
+                            style: const TextStyle(fontSize: 11.5, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
                           ),
                         ],
-                        const SizedBox(width: 5),
-                        const Icon(Icons.settings_outlined, size: 14, color: AppTheme.textSecondary),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                  SizedBox(width: isWide ? 10 : 6),
+                ],
+
+                // Separate Brand Sign In & Creator Sign In buttons for guests
+                if (!state.isAuthenticated) ...[
+                  if (isWide) ...[
+                    InkWell(
+                      onTap: () => AuthSsoDialog.showBrandSignIn(context, state),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: AppTheme.appleBlue,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.business_center_outlined, size: 14, color: Colors.white),
+                            SizedBox(width: 5),
+                            Text(
+                              "Brand Sign In",
+                              style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => AuthSsoDialog.showCreatorSignIn(context, state),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: AppTheme.appleGold,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.stars, size: 14, color: Colors.black),
+                            SizedBox(width: 5),
+                            Text(
+                              "Creator Sign In",
+                              style: TextStyle(fontSize: 12, color: Colors.black, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ] else
+                    InkWell(
+                      onTap: () => isBrand
+                          ? AuthSsoDialog.showBrandSignIn(context, state)
+                          : AuthSsoDialog.showCreatorSignIn(context, state),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isBrand ? Icons.business_center_outlined : Icons.stars,
+                              size: 13,
+                              color: isBrand ? Colors.white : Colors.black,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isBrand ? "Brand Login" : "Creator Login",
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: isBrand ? Colors.white : Colors.black,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ] else
+                  InkWell(
+                    onTap: () {
+                      ProfileSettingsModal.show(context, state);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 7, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceElevated,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.borderSubtle),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (state.userPhotoUrl.isNotEmpty)
+                            CircleAvatar(
+                              radius: 9,
+                              backgroundImage: NetworkImage(state.userPhotoUrl),
+                            )
+                          else
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: isBrand ? AppTheme.appleBlue : AppTheme.appleGold,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  (state.userName.isNotEmpty ? state.userName[0] : (state.userEmail.isNotEmpty ? state.userEmail[0] : 'U')).toUpperCase(),
+                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black),
+                                ),
+                              ),
+                            ),
+                          if (isWide && state.userEmail.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 140),
+                              child: Text(
+                                state.userEmail,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 5),
+                          const Icon(Icons.settings_outlined, size: 14, color: AppTheme.textSecondary),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],

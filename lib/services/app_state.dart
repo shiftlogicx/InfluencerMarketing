@@ -9,6 +9,7 @@ import 'mock_data.dart';
 import 'inquiry_bridge_service.dart';
 import 'social_sync_service.dart';
 import 'supabase_service.dart';
+import 'web_auth_bridge.dart';
 
 class AppState extends ChangeNotifier {
   // Navigation State: whether user is on the Public Homepage or inside the Platform Dashboard
@@ -189,6 +190,97 @@ class AppState extends ChangeNotifier {
   bool _isSyncingWithDb = false;
   bool get isSyncingWithDb => _isSyncingWithDb;
 
+  String _generateUuidV4() {
+    final rand = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  void _checkPendingRedirectSignIn() {
+    final pending = WebAuthBridge.consumePendingGoogleAuthResult();
+    if (pending == null) return;
+    if (!pending.isSuccess || pending.email.isEmpty) {
+      if (pending.errorMessage != null && pending.errorMessage!.isNotEmpty) {
+        _statusBanner = pending.errorMessage;
+        notifyListeners();
+      }
+      return;
+    }
+    final role = pending.role ?? _currentRole;
+    _restoreUserAfterRedirect(pending, role);
+  }
+
+  Future<void> _restoreUserAfterRedirect(GoogleAuthResult res, String role) async {
+    try {
+      await SupabaseService.syncGoogleUser(
+        email: res.email,
+        name: res.displayName,
+        role: role,
+        photoUrl: res.photoUrl,
+      );
+      if (role == 'brand') {
+        final existingBrand = await SupabaseService.fetchBrandByEmail(res.email);
+        final dbCompany = (existingBrand?['company_name'] ?? '').toString().trim();
+        final dbContact = (existingBrand?['contact_person'] ?? '').toString().trim();
+        final dbPhone = (existingBrand?['phone'] ?? '').toString().trim();
+        final dbCityRaw = (existingBrand?['city'] ?? '').toString().trim();
+        final dbIndustry = (existingBrand?['industry'] ?? '').toString().trim();
+        String parsedAddress = "";
+        String parsedCity = "Pune";
+        if (dbCityRaw.contains(' • ')) {
+          final parts = dbCityRaw.split(' • ');
+          parsedAddress = parts.first.trim();
+          parsedCity = parts.last.trim();
+        } else if (dbCityRaw.isNotEmpty) {
+          parsedAddress = dbCityRaw;
+          if (["Pune", "Mumbai", "Bengaluru", "Delhi NCR"].contains(dbCityRaw)) {
+            parsedCity = dbCityRaw;
+          }
+        }
+        final hasAll = dbCompany.isNotEmpty &&
+            dbCompany != 'Brand Enterprise' &&
+            dbContact.isNotEmpty &&
+            dbPhone.isNotEmpty &&
+            parsedAddress.isNotEmpty;
+        signInWithGoogle(
+          email: res.email,
+          name: res.displayName,
+          role: 'brand',
+          photoUrl: res.photoUrl,
+          isOnboarded: existingBrand != null && existingBrand['is_onboarded'] == true && hasAll,
+          brandId: existingBrand?['id']?.toString(),
+          companyName: dbCompany,
+          contactPerson: dbContact,
+          phone: dbPhone,
+          address: parsedAddress,
+          city: parsedCity,
+          industry: dbIndustry.isNotEmpty ? dbIndustry : null,
+        );
+      } else {
+        final existingCreator = await SupabaseService.fetchInfluencerByEmail(res.email);
+        signInWithGoogle(
+          email: res.email,
+          name: res.displayName,
+          role: 'influencer',
+          photoUrl: res.photoUrl,
+          isOnboarded: existingCreator != null,
+          existingInfluencer: existingCreator,
+        );
+      }
+    } catch (_) {
+      signInWithGoogle(
+        email: res.email,
+        name: res.displayName,
+        role: role,
+        photoUrl: res.photoUrl,
+        isOnboarded: false,
+      );
+    }
+  }
+
   AppState() {
     _activeInfluencer = _influencers[0];
     if (_influencers.isNotEmpty) {
@@ -198,6 +290,7 @@ class AppState extends ChangeNotifier {
     }
     _seedInitialViews();
     loadFromSupabase();
+    _checkPendingRedirectSignIn();
   }
 
   void _seedInitialViews() {
@@ -248,9 +341,16 @@ class AppState extends ChangeNotifier {
             orElse: () => _influencers[0],
           );
         }
-        _selectedInspectorInfluencer = _influencers[0];
-        _activePlayingMedia = _influencers[0].topInstagramReel ??
-            (_influencers[0].mediaFeed.isNotEmpty ? _influencers[0].mediaFeed[0] : null);
+        if (_selectedInspectorInfluencer == null) {
+          _selectedInspectorInfluencer = _influencers[0];
+          _activePlayingMedia = _influencers[0].topInstagramReel ??
+              (_influencers[0].mediaFeed.isNotEmpty ? _influencers[0].mediaFeed[0] : null);
+        } else {
+          final updatedSelected = _influencers.where((i) => i.id == _selectedInspectorInfluencer!.id);
+          if (updatedSelected.isNotEmpty) {
+            _selectedInspectorInfluencer = updatedSelected.first;
+          }
+        }
       }
 
       final dbViews = await SupabaseService.fetchProfileViews();
@@ -390,25 +490,45 @@ class AppState extends ChangeNotifier {
         phone: phone ?? "",
         industry: industry ?? "Food & Beverage / Hospitality",
       );
-      SupabaseService.upsertBrand(
-        _brandUser,
-        authEmail: _userEmail,
-        isOnboarded: isOnboarded,
-      );
+      if (isOnboarded) {
+        SupabaseService.upsertBrand(
+          _brandUser,
+          authEmail: _userEmail,
+          isOnboarded: true,
+        );
+      }
     } else {
       _isCreatorOnboarded = isOnboarded;
       if (existingInfluencer != null) {
+        _hasCustomCreatorProfile = true;
         _activeInfluencer = existingInfluencer;
       } else {
-        _activeInfluencer = _activeInfluencer.copyWith(
-          emailWork: _userEmail,
+        // Create a fresh profile draft so we never overwrite an existing creator in the database
+        _hasCustomCreatorProfile = true;
+        _activeInfluencer = Influencer(
+          id: _generateUuidV4(),
           name: _userName,
+          age: 24,
+          address: "",
+          city: _selectedCity,
+          state: "Maharashtra",
+          contactPrimary: _userPhone,
+          contactSecondary: "",
+          emailPersonal: _userEmail,
+          emailWork: _userEmail,
+          socialLinks: const {},
+          collabs: const [],
+          category: "Food Blogger",
+          pricePerReel: 2000,
+          portfolioImages: const [
+            "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+          ],
+          membershipTier: "gold",
         );
       }
-      SupabaseService.saveInfluencer(_activeInfluencer, isOnboarded: isOnboarded);
     }
 
-    _statusBanner = "Signed in via Google SSO as $_userName ($_userEmail)";
+    _statusBanner = "Signed in as $_userName ($_userEmail)";
     notifyListeners();
   }
 
@@ -528,6 +648,7 @@ class AppState extends ChangeNotifier {
   }
 
   void signOut() {
+    WebAuthBridge.signOutGoogle();
     _isAuthenticated = false;
     _isInApp = false;
     _userEmail = "";
@@ -537,6 +658,15 @@ class AppState extends ChangeNotifier {
     _brandArea = "Koregaon Park";
     _isBrandOnboarded = true;
     _isCreatorOnboarded = true;
+    _hasCustomCreatorProfile = false;
+    _unlockedCreatorIds.clear();
+    _shortlistedCreatorIds.clear();
+    _inquiryDealRefs.clear();
+    _campaigns.clear();
+    _campaignCheckIns.clear();
+    if (_influencers.isNotEmpty) {
+      _activeInfluencer = _influencers.first;
+    }
     _brandUser = const BrandUser(
       id: "",
       email: "",
@@ -573,13 +703,17 @@ class AppState extends ChangeNotifier {
         email: _userEmail,
         companyName: companyName ?? _brandUser.companyName,
       );
-      SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail);
+      if (_isAuthenticated && _userEmail.isNotEmpty && _userEmail != 'guest@gmail.com') {
+        SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail);
+      }
     } else {
       _activeInfluencer = _activeInfluencer.copyWith(
         name: _userName,
         emailWork: _userEmail,
       );
-      SupabaseService.saveInfluencer(_activeInfluencer);
+      if (_isAuthenticated && _userEmail.isNotEmpty && _userEmail != 'guest@gmail.com') {
+        SupabaseService.saveInfluencer(_activeInfluencer);
+      }
     }
 
     _statusBanner = "Profile settings updated.";
@@ -655,7 +789,12 @@ class AppState extends ChangeNotifier {
     _profileViews.insert(0, newView);
 
     SupabaseService.recordProfileView(newView);
-    if (clicked.contactPrimary.trim().isNotEmpty) {
+    final realBrandPhone = _brandUser.phone.trim().isNotEmpty ? _brandUser.phone.trim() : _userPhone.trim();
+    if (_isAuthenticated &&
+        _userEmail.isNotEmpty &&
+        _userEmail != 'guest@gmail.com' &&
+        clicked.contactPrimary.trim().isNotEmpty &&
+        realBrandPhone.isNotEmpty) {
       final tier = clicked.membershipTier.toLowerCase();
       final isPremiumTier = tier == 'gold' || tier == 'burgundy';
       SupabaseService.sendWhatsAppProfileViewAlert(
@@ -663,7 +802,7 @@ class AppState extends ChangeNotifier {
         influencerTier: clicked.membershipTier,
         brandName: newView.brandName,
         brandPerson: _brandUser.name,
-        brandPhone: phone,
+        brandPhone: realBrandPhone,
         brandLocation: "$area, $city",
         brandCategory: clicked.category,
       ).then((waRes) {
@@ -718,7 +857,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Unlock single creator coordinates & trigger Double-Ping Attribution (Supabase + Official WhatsApp alert)
+  // Unlock single creator contact details & trigger WhatsApp inquiry alert
   String unlockDirectContact(
     String influencerId, {
     String offerType = 'Paid Reel',
@@ -727,13 +866,6 @@ class AppState extends ChangeNotifier {
   }) {
     _unlockedCreatorIds.add(influencerId);
     final dealRef = getDealRefFor(influencerId);
-    _brandUser = _brandUser.copyWith(
-      subscriptionStatus: true,
-      subscriptionExpiry: DateTime.now().add(const Duration(days: 30)),
-    );
-    if (_isAuthenticated && _userEmail.isNotEmpty && _userEmail != 'guest@gmail.com') {
-      SupabaseService.upsertBrand(_brandUser, authEmail: _userEmail, isOnboarded: _isBrandOnboarded);
-    }
 
     final inf = _influencers.firstWhere((e) => e.id == influencerId, orElse: () => _activeInfluencer);
     final area = _brandUser.area.isNotEmpty ? _brandUser.area : _brandArea;
@@ -762,6 +894,7 @@ class AppState extends ChangeNotifier {
     SupabaseService.recordProfileView(connectView);
 
     // Ping 1: Official WhatsApp alert from influencer.io to Creator with Deal Ref ID
+    final realBrandPhone = _brandUser.phone.trim().isNotEmpty ? _brandUser.phone.trim() : _userPhone.trim();
     if (inf.contactPrimary.trim().isNotEmpty) {
       SupabaseService.sendWhatsAppDirectInquiryAlert(
         influencerPhone: inf.contactPrimary.trim(),
@@ -770,7 +903,7 @@ class AppState extends ChangeNotifier {
         offerType: offerType,
         brandName: brandName,
         brandPerson: _brandUser.name,
-        brandPhone: phone,
+        brandPhone: realBrandPhone,
         brandLocation: "$area, $city",
         brandCategory: inf.category,
         brandBudget: inf.pricePerReel.toInt().toString(),
@@ -779,6 +912,9 @@ class AppState extends ChangeNotifier {
       ).then((waRes) {
         if (waRes['ok'] == true) {
           _statusBanner = "WhatsApp inquiry alert sent to ${inf.name} (Ref #$dealRef)! Contact unlocked.";
+          notifyListeners();
+        } else {
+          _statusBanner = "Contact unlocked (Ref #$dealRef). You can message ${inf.name} directly on WhatsApp or Instagram.";
           notifyListeners();
         }
       });
@@ -796,7 +932,7 @@ class AppState extends ChangeNotifier {
       _profileViews[idx] = _profileViews[idx].copyWith(isUnlockedByCreator: true);
       // Upgrade tier to Gold for 90 days for free
       _activeInfluencer = _activeInfluencer.copyWith(membershipTier: 'gold');
-      _statusBanner = "Brand Details Unlocked (~₹149~ FREE Promo)! Verified direct phone number is now visible.";
+      _statusBanner = "Brand details unlocked! Phone number is now visible.";
       notifyListeners();
     }
   }
@@ -827,7 +963,7 @@ class AppState extends ChangeNotifier {
     }
 
     SupabaseService.saveInfluencer(_activeInfluencer);
-    _statusBanner = "Membership Upgraded: You are now on ${tier.toUpperCase()} Tier via Razorpay!";
+    _statusBanner = "Membership updated: You are now on the ${tier.toUpperCase()} plan!";
     notifyListeners();
   }
 
@@ -852,9 +988,9 @@ class AppState extends ChangeNotifier {
 
     final success = await SupabaseService.saveInfluencer(updated, lat: _latitude, lng: _longitude, isOnboarded: true);
     if (success) {
-      _statusBanner = "Creator portfolio published live!";
+      _statusBanner = "Creator profile published live!";
     } else {
-      _statusBanner = "Creator portfolio published live!";
+      _statusBanner = "Saved locally — couldn't sync with the server right now. Please try again.";
     }
     notifyListeners();
     return success;

@@ -183,7 +183,7 @@ class SocialVerificationService {
           platform: SocialPlatform.twitter,
           method: 'tweet_oembed',
           resolvedProfileUrl: data['profile_url']?.toString(),
-          message: data['message']?.toString() ?? 'Verified X ownership via public Tweet oEmbed!',
+          message: 'Verified X ownership via your public post!',
         );
       }
 
@@ -192,7 +192,7 @@ class SocialVerificationService {
         platform: SocialPlatform.twitter,
         method: 'tweet_oembed',
         reason: data['reason']?.toString() ?? 'verification_failed',
-        message: data['message']?.toString() ?? 'Could not verify the Tweet URL via X oEmbed.',
+        message: data['message']?.toString() ?? 'Could not verify that post link. Make sure it is public and includes your code.',
       );
     } catch (e) {
       return ChannelVerificationResult(
@@ -218,8 +218,8 @@ class SocialVerificationService {
     if (res.statusCode == 404) {
       return {
         "verified": false,
-        "reason": "edge_function_not_deployed",
-        "message": "Verification Edge Function (`verify-social-ownership`) is not deployed yet on Supabase.",
+        "reason": "service_unavailable",
+        "message": "Automatic verification is temporarily unavailable. Please try again later.",
       };
     }
     return res.body.isNotEmpty ? (jsonDecode(res.body) as Map<String, dynamic>) : {};
@@ -244,7 +244,7 @@ class SocialVerificationService {
           method: 'oauth',
           reason: 'config_required',
           message:
-              '${platform.displayName} OAuth requires META_APP_ID (--dart-define=META_APP_ID=...) and Meta App Review. Use Bio Code verification or YouTube OAuth right now.',
+              '${platform.displayName} instant connection isn\'t available yet. Please verify with your Instagram DM or Bio Code instead.',
         );
       }
 
@@ -282,7 +282,7 @@ class SocialVerificationService {
           method: 'oauth',
           reason: 'config_required',
           message:
-              'LinkedIn OAuth requires LINKEDIN_CLIENT_ID configured. Use Bio Code verification instead.',
+              'LinkedIn instant connection isn\'t available yet. Please verify using your Bio Code instead.',
         );
       }
 
@@ -326,7 +326,7 @@ class SocialVerificationService {
         platform: SocialPlatform.youtube,
         method: 'oauth',
         reason: 'oauth_cancelled',
-        message: oauthRes.errorMessage ?? 'YouTube OAuth sign-in was cancelled.',
+        message: oauthRes.errorMessage ?? 'YouTube sign-in was cancelled.',
       );
     }
 
@@ -369,7 +369,7 @@ class SocialVerificationService {
         method: 'oauth',
         resolvedProfileUrl: channelUrl,
         resolvedFollowerMetric: subsFormatted,
-        message: 'Verified "$channelTitle" ($subsFormatted subscribers) via YouTube OAuth!',
+        message: 'Verified "$channelTitle" ($subsFormatted subscribers)!',
       );
     } catch (e) {
       return ChannelVerificationResult(

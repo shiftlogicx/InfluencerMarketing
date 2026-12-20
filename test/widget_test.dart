@@ -9,7 +9,7 @@ import 'package:influncermarketing/views/notification_engine_view.dart';
 import 'package:influncermarketing/views/support_faq_view.dart';
 
 void main() {
-  testWidgets('AuthSsoDialog shows Google SSO for both Brand and Creator without OTP', (WidgetTester tester) async {
+  testWidgets('Dedicated Brand and Creator sign-in dialogs are strictly separate without shared role toggle', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -19,27 +19,47 @@ void main() {
       MaterialApp(
         theme: AppTheme.darkTheme,
         home: Scaffold(
-          body: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => AuthSsoDialog.show(context, state),
-              child: const Text('Open SSO'),
-            ),
+          body: Column(
+            children: [
+              Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => AuthSsoDialog.showBrandSignIn(context, state),
+                  child: const Text('Open Brand Login'),
+                ),
+              ),
+              Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => AuthSsoDialog.showCreatorSignIn(context, state),
+                  child: const Text('Open Creator Login'),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
 
-    await tester.tap(find.text('Open SSO'));
+    // 1. Brand Sign In dialog has ONLY Brand sign-in (no Creator toggle inside)
+    await tester.tap(find.text('Open Brand Login'));
     await tester.pumpAndSettle();
-
-    expect(find.text("I'm a Brand"), findsOneWidget);
-    expect(find.text("I'm a Creator"), findsOneWidget);
+    expect(find.text('Brand Sign In'), findsOneWidget);
+    expect(find.text('Dedicated Brand Account'), findsOneWidget);
     expect(find.text('Continue with Google as Brand'), findsOneWidget);
+    expect(find.text("I'm a Brand"), findsNothing);
+    expect(find.text("I'm a Creator"), findsNothing);
     expect(find.textContaining('OTP'), findsNothing);
 
-    await tester.tap(find.text("I'm a Creator"));
+    // Dismiss and open Creator Sign In dialog
+    await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Creator Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Creator Sign In'), findsOneWidget);
+    expect(find.text('Dedicated Creator Account'), findsOneWidget);
     expect(find.text('Continue with Google as Creator'), findsOneWidget);
+    expect(find.text("I'm a Brand"), findsNothing);
+    expect(find.text("I'm a Creator"), findsNothing);
   });
 
   testWidgets('First-time brand SSO login requires mandatory onboarding fields with optional email', (WidgetTester tester) async {
@@ -163,7 +183,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('IDENTITY BLURRED'), findsWidgets);
+    expect(find.text('LOCKED'), findsWidgets);
+    expect(find.text('A Local Brand Viewed Your Profile'), findsWidgets);
     expect(find.text('Upgrade Tier'), findsWidgets);
     expect(find.text('Gold / Burgundy'), findsWidgets);
 
@@ -180,7 +201,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('IDENTITY UNBLURRED'), findsWidgets);
+    expect(find.text('DETAILS VISIBLE'), findsWidgets);
     expect(find.text('Upgrade Tier'), findsNothing);
   });
 
@@ -269,8 +290,8 @@ void main() {
     await tester.tap(launchBtn);
     await tester.pumpAndSettle();
 
-    // 2. Verify generated QR Pass & Handoff Note dialog opens automatically
-    expect(find.text('Common Campaign QR Pass'), findsOneWidget);
+    // 2. Verify generated Event QR Code & Handoff Note dialog opens automatically
+    expect(find.text('Common Campaign QR Code'), findsOneWidget);
     expect(find.text('Handoff Note for Creator'), findsOneWidget);
     expect(state.campaignsHostedCount, 1);
 
@@ -331,5 +352,57 @@ void main() {
     await tester.tap(find.text('Close Summary'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  test('New creator Google sign-in does not overwrite an existing creator profile', () {
+    final state = AppState();
+    final originalFirst = state.influencers.first;
+
+    state.signInWithGoogle(
+      email: 'brandnewcreator@example.com',
+      name: 'New Creator',
+      role: 'influencer',
+      isOnboarded: false,
+    );
+
+    expect(state.activeInfluencer.id, isNot(equals(originalFirst.id)));
+    expect(state.activeInfluencer.emailWork, 'brandnewcreator@example.com');
+    expect(state.influencers.first.id, equals(originalFirst.id));
+    expect(state.influencers.first.name, equals(originalFirst.name));
+  });
+
+  test('unlockDirectContact only unlocks the requested creator, not full subscription', () {
+    final state = AppState();
+    final first = state.influencers[0];
+    final second = state.influencers[1];
+
+    expect(state.isCreatorUnlocked(first.id), isFalse);
+    expect(state.isCreatorUnlocked(second.id), isFalse);
+
+    state.unlockDirectContact(first.id);
+
+    expect(state.isCreatorUnlocked(first.id), isTrue);
+    expect(state.isCreatorUnlocked(second.id), isFalse);
+    expect(state.brandUser.isSubscribed, isFalse);
+  });
+
+  test('signOut clears unlocked creators, shortlisted creators, and campaigns', () {
+    final state = AppState();
+    state.signInWithGoogle(
+      email: 'brand@test.in',
+      name: 'Brand User',
+      role: 'brand',
+      isOnboarded: true,
+    );
+    final first = state.influencers.first;
+    state.unlockDirectContact(first.id);
+    state.toggleCreatorShortlist(first.id);
+
+    state.signOut();
+
+    expect(state.isAuthenticated, isFalse);
+    expect(state.unlockedCreatorIds, isEmpty);
+    expect(state.shortlistedCreatorIds, isEmpty);
+    expect(state.campaigns, isEmpty);
   });
 }

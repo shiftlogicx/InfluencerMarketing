@@ -8,20 +8,36 @@ import '../widgets/pulse_logo.dart';
 class AuthSsoDialog extends StatefulWidget {
   final AppState appState;
   final VoidCallback? onCompleted;
-  final String? targetRole;
+  final String targetRole; // 'brand' or 'influencer' — dedicated sign-in per role
 
   const AuthSsoDialog({
     super.key,
     required this.appState,
     this.onCompleted,
-    this.targetRole,
+    required this.targetRole,
   });
+
+  static void showBrandSignIn(
+    BuildContext context,
+    AppState appState, {
+    VoidCallback? onCompleted,
+  }) {
+    show(context, appState, targetRole: 'brand', onCompleted: onCompleted);
+  }
+
+  static void showCreatorSignIn(
+    BuildContext context,
+    AppState appState, {
+    VoidCallback? onCompleted,
+  }) {
+    show(context, appState, targetRole: 'influencer', onCompleted: onCompleted);
+  }
 
   static void show(
     BuildContext context,
     AppState appState, {
     VoidCallback? onCompleted,
-    String? targetRole,
+    required String targetRole,
   }) {
     showDialog(
       context: context,
@@ -39,15 +55,9 @@ class AuthSsoDialog extends StatefulWidget {
 }
 
 class _AuthSsoDialogState extends State<AuthSsoDialog> {
-  late String _selectedRole;
+  String get _selectedRole => widget.targetRole;
   bool _isLoading = false;
   String? _errorMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedRole = widget.targetRole ?? widget.appState.currentRole;
-  }
 
   Future<void> _handleGoogleSso() async {
     setState(() {
@@ -56,30 +66,52 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
     });
 
     try {
-      final res = await WebAuthBridge.triggerGoogleSignIn();
+      final res = await WebAuthBridge.triggerGoogleSignIn(preferredRole: _selectedRole);
 
       if (!mounted) return;
 
-      if (!res.isSuccess || res.email.isEmpty) {
+      if (res.isRedirecting) {
         setState(() {
-          _isLoading = false;
-          _errorMessage = res.errorMessage ?? "Google SSO sign-in was cancelled. Please try again.";
+          _errorMessage = res.errorMessage ?? "Redirecting to Google Sign-In...";
         });
         return;
       }
 
-      // Sync user identity in Supabase app_credentials
-      await SupabaseService.syncGoogleUser(
-        email: res.email,
-        name: res.displayName,
-        role: _selectedRole,
-        photoUrl: res.photoUrl,
-      );
+      if (!res.isSuccess || res.email.isEmpty) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = res.errorMessage ?? "Google sign-in was cancelled. Please try again.";
+        });
+        return;
+      }
+
+      // Sync user account record (non-blocking if unreachable)
+      try {
+        await SupabaseService.syncGoogleUser(
+          email: res.email,
+          name: res.displayName,
+          role: _selectedRole,
+          photoUrl: res.photoUrl,
+        ).timeout(const Duration(seconds: 10));
+      } catch (_) {}
 
       if (_selectedRole == 'brand') {
         final existingBrand = await SupabaseService.fetchBrandByEmail(res.email);
+        final existingCreator = existingBrand == null
+            ? await SupabaseService.fetchInfluencerByEmail(res.email)
+            : null;
 
         if (!mounted) return;
+
+        if (existingBrand == null && existingCreator != null) {
+          WebAuthBridge.signOutGoogle();
+          setState(() {
+            _isLoading = false;
+            _errorMessage =
+                "This Google account is already registered as a Creator. Please use Creator Sign In, or choose a different Google account for your Brand.";
+          });
+          return;
+        }
 
         final String dbCompany = (existingBrand?['company_name'] ?? '').toString().trim();
         final String dbContact = (existingBrand?['contact_person'] ?? '').toString().trim();
@@ -126,8 +158,21 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
         );
       } else {
         final existingCreator = await SupabaseService.fetchInfluencerByEmail(res.email);
+        final existingBrand = existingCreator == null
+            ? await SupabaseService.fetchBrandByEmail(res.email)
+            : null;
 
         if (!mounted) return;
+
+        if (existingCreator == null && existingBrand != null) {
+          WebAuthBridge.signOutGoogle();
+          setState(() {
+            _isLoading = false;
+            _errorMessage =
+                "This Google account is already registered as a Brand. Please use Brand Sign In, or choose a different Google account for your Creator profile.";
+          });
+          return;
+        }
 
         widget.appState.signInWithGoogle(
           email: res.email,
@@ -146,7 +191,7 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = "Authentication failed: $e";
+          _errorMessage = "Could not complete sign-in. Please try again.";
         });
       }
     }
@@ -198,82 +243,49 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
             const SizedBox(height: 14),
 
             Text(
-              widget.targetRole == null
-                  ? "Sign In to influencer.io"
-                  : (isBrand ? "Brand Sign In via Google SSO" : "Creator Sign In via Google SSO"),
+              isBrand ? "Brand Sign In" : "Creator Sign In",
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               isBrand
-                  ? "Continue securely with your Google account to discover verified creators and manage campaigns."
-                  : "Continue securely with your Google account to manage your creator portfolio & inbound brand leads.",
+                  ? "Sign in with your Brand Google account to discover verified creators and manage campaigns."
+                  : "Sign in with your Creator Google account to manage your portfolio and brand inquiries.",
               style: const TextStyle(fontSize: 12.5, color: Color(0xFF8E8E93), height: 1.45),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Role Switcher (only shown if direct SSO login without pre-selected role)
-            if (widget.targetRole == null) ...[
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1C1C24),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.borderSubtle),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: _isLoading ? null : () => setState(() => _selectedRole = 'brand'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          decoration: BoxDecoration(
-                            color: isBrand ? AppTheme.surfaceElevated : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            child: Text(
-                              "I'm a Brand",
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isBrand ? FontWeight.w700 : FontWeight.w500,
-                                color: isBrand ? AppTheme.appleBlue : const Color(0xFF8E8E93),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: _isLoading ? null : () => setState(() => _selectedRole = 'influencer'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          decoration: BoxDecoration(
-                            color: !isBrand ? AppTheme.surfaceElevated : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            child: Text(
-                              "I'm a Creator",
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: !isBrand ? FontWeight.w700 : FontWeight.w500,
-                                color: !isBrand ? AppTheme.appleGold : const Color(0xFF8E8E93),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            // Dedicated portal badge (separate Brand vs Creator sign-in)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: accentColor.withValues(alpha: 0.4)),
               ),
-              const SizedBox(height: 20),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isBrand ? Icons.business_center_outlined : Icons.stars,
+                    size: 13,
+                    color: accentColor,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    isBrand ? "Dedicated Brand Account" : "Dedicated Creator Account",
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
 
             if (_errorMessage != null) ...[
               Container(
@@ -334,11 +346,34 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
               children: [
                 Icon(Icons.verified_user_outlined, size: 13, color: accentColor.withValues(alpha: 0.85)),
                 const SizedBox(width: 6),
-                const Text(
-                  "Secured by Google Single Sign-On",
-                  style: TextStyle(fontSize: 11, color: Color(0xFF636366)),
+                Flexible(
+                  child: Text(
+                    isBrand ? "Brand account secured by Google" : "Creator account secured by Google",
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF636366)),
+                  ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: _isLoading
+                  ? null
+                  : () {
+                      final nav = Navigator.of(context);
+                      final parentContext = nav.context;
+                      final otherRole = isBrand ? 'influencer' : 'brand';
+                      nav.pop();
+                      AuthSsoDialog.show(parentContext, widget.appState, targetRole: otherRole);
+                    },
+              child: Text(
+                isBrand ? "Are you a Creator? Use Creator Sign In →" : "Are you a Brand? Use Brand Sign In →",
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: isBrand ? AppTheme.appleGold : AppTheme.appleBlue,
+                ),
+              ),
             ),
           ],
         ),

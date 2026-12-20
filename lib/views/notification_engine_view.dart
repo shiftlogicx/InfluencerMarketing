@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/influencer.dart';
@@ -408,7 +407,7 @@ class NotificationEngineView extends StatelessWidget {
                           color: AppTheme.appleBlue.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text("IDENTITY UNBLURRED", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.appleBlue)),
+                        child: const Text("DETAILS VISIBLE", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.appleBlue)),
                       ),
                     ],
                   ),
@@ -449,11 +448,7 @@ class NotificationEngineView extends StatelessWidget {
         ),
       );
     } else {
-      // Locked State: First initials visible, rest literally blurred, location clearly visible!
-      final rawName = view.brandName.trim();
-      final initials = rawName.length >= 2 ? rawName.substring(0, 2) : (rawName.isNotEmpty ? rawName : "Br");
-      final restOfName = rawName.length >= 2 ? rawName.substring(2) : "and Enterprise";
-
+      // Locked State: Privacy-safe view showing only the brand's neighborhood/city
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -478,21 +473,13 @@ class NotificationEngineView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // First initials visible, rest of brand name literally blurred
                   Row(
                     children: [
-                      Text(
-                        initials,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
-                      ),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: ImageFiltered(
-                          imageFilter: ImageFilter.blur(sigmaX: 7.0, sigmaY: 7.0),
-                          child: Text(
-                            restOfName,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white70),
-                          ),
+                      const Flexible(
+                        child: Text(
+                          "A Local Brand Viewed Your Profile",
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -502,13 +489,13 @@ class NotificationEngineView extends StatelessWidget {
                           color: AppTheme.appleGold.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text("IDENTITY BLURRED", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.appleGold)),
+                        child: const Text("LOCKED", style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.appleGold)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 5),
 
-                  // Location clearly visible!
+                  // Location clearly visible without leaking hidden brand details
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 6,
@@ -519,18 +506,15 @@ class NotificationEngineView extends StatelessWidget {
                         "From $areaText, $locationCity",
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
                       ),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: ImageFiltered(
-                          imageFilter: ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
-                          child: const Text("• +91 98•••••••• • brand@••••.in", style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-                        ),
+                      const Text(
+                        "• Contact hidden on Free plan",
+                        style: TextStyle(fontSize: 11, color: AppTheme.textTertiary),
                       ),
                     ],
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    "Someone from $areaText viewed your profile. Purchase Gold or Burgundy membership to reveal their name & contact number.",
+                    "Someone from $areaText viewed your profile. Upgrade to Gold or Burgundy to see their name and contact number.",
                     style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
                   ),
                 ],

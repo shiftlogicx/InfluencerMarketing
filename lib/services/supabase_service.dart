@@ -9,9 +9,11 @@ import 'mock_data.dart';
 import 'social_sync_service.dart';
 
 class SupabaseService {
+  // NOTE: Uses the public anon key (safe for frontend bundles). Never commit or ship service_role keys in client code.
   static const String url = "https://zmbutpslrmbrqncuiowr.supabase.co";
   static const String apiKey =
-      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptYnV0cHNscm1icnFuY3Vpb3dyIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MzEyMzUwNSwiZXhwIjoyMTA4Njk5NTA1fQ.8BI7ssPAeY2CAtca1F3tCfHC1w1wt-rd4ssYM59sGkM";
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptYnV0cHNscm1icnFuY3Vpb3dyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMxMjM1MDUsImV4cCI6MjEwODY5OTUwNX0.lViAWCu7qNUdpgWa-3vjguZ0KS32IfB0TyLKJeFsIc8";
+  static const Duration _timeout = Duration(seconds: 12);
 
   static Map<String, String> get _headers => {
         "apikey": apiKey,
@@ -130,7 +132,7 @@ class SupabaseService {
       final checkRes = await http.get(
         Uri.parse("$url/rest/v1/app_credentials?email=eq.${Uri.encodeComponent(cleanEmail)}&select=*"),
         headers: _headers,
-      );
+      ).timeout(_timeout);
 
       if (checkRes.statusCode == 200) {
         final List<dynamic> existing = jsonDecode(checkRes.body);
@@ -156,7 +158,7 @@ class SupabaseService {
           "Prefer": "return=representation,resolution=merge-duplicates",
         },
         body: jsonEncode(payload),
-      );
+      ).timeout(_timeout);
 
       if (res.statusCode == 201 || res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(res.body);
@@ -205,7 +207,9 @@ class SupabaseService {
   static Future<bool> saveInfluencer(Influencer inf, {double? lat, double? lng, bool isOnboarded = true}) async {
     try {
       final payload = {
-        "id": inf.id.length >= 36 ? inf.id : "a1000000-0000-0000-0000-00000000000${inf.id.hashCode.abs() % 10000}",
+        "id": _isValidUuid(inf.id)
+            ? inf.id
+            : "a1000000-0000-0000-0000-${(inf.id.hashCode.abs() % 0xFFFFFFFFFFFF).toRadixString(16).padLeft(12, '0')}",
         "name": inf.name,
         "age": inf.age,
         "address": inf.address,
@@ -349,13 +353,19 @@ class SupabaseService {
       final res = await http.get(
         Uri.parse("$url/rest/v1/users_brand?email=eq.${Uri.encodeComponent(clean)}&limit=1"),
         headers: _headers,
-      );
+      ).timeout(_timeout);
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(res.body);
         if (data.isNotEmpty) return data[0] as Map<String, dynamic>;
       }
     } catch (_) {}
     return null;
+  }
+
+  static bool _isValidUuid(String value) {
+    return RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(value);
   }
 
   static Future<Influencer?> fetchInfluencerByEmail(String email) async {
@@ -365,7 +375,7 @@ class SupabaseService {
       final res = await http.get(
         Uri.parse("$url/rest/v1/users_influencer?email_work=eq.${Uri.encodeComponent(clean)}&limit=1"),
         headers: _headers,
-      );
+      ).timeout(_timeout);
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(res.body);
         if (data.isNotEmpty) return _mapJsonToInfluencer(data[0] as Map<String, dynamic>);
@@ -604,10 +614,12 @@ class SupabaseService {
     if (json['media_feed'] is List && (json['media_feed'] as List).isNotEmpty) {
       mediaFeed = (json['media_feed'] as List)
           .map((m) => PlatformMedia.fromMap(m as Map<String, dynamic>))
+          .where(SocialSyncService.isEmbeddableMedia)
           .toList();
     } else if (json['social_links'] is Map && (json['social_links'] as Map)['media_feed'] is List) {
       mediaFeed = ((json['social_links'] as Map)['media_feed'] as List)
           .map((m) => PlatformMedia.fromMap(m as Map<String, dynamic>))
+          .where(SocialSyncService.isEmbeddableMedia)
           .toList();
     }
 

@@ -37,24 +37,26 @@ class _PaywallModalState extends State<PaywallModal> {
     _activeTab = widget.initialTarget;
   }
 
-  void _processRazorpayPayment({
+  void _activatePlan({
     required String title,
     required double amount,
     required VoidCallback onSuccess,
+    bool isFreePromo = false,
   }) async {
     setState(() {
       _isProcessing = true;
     });
 
-    // Simulate high-speed Razorpay checkout processing
-    await Future.delayed(const Duration(milliseconds: 900));
+    await Future.delayed(const Duration(milliseconds: 500));
 
     if (!mounted) return;
 
     onSuccess();
     setState(() {
       _isProcessing = false;
-      _paymentSuccessMessage = "Payment of ₹${amount.toInt()} confirmed via Razorpay!\nTransaction ID: pay_rzp_${DateTime.now().millisecondsSinceEpoch}";
+      _paymentSuccessMessage = isFreePromo
+          ? "$title is now active with our ₹0 early-access offer!"
+          : "$title activated (early-access preview — payment gateway checkout is disabled in this preview).";
     });
 
     await Future.delayed(const Duration(milliseconds: 1400));
@@ -231,7 +233,7 @@ class _PaywallModalState extends State<PaywallModal> {
               ),
               const SizedBox(height: 12),
               Text(
-                "Unblur Verified Creator Contacts Across India",
+                "Unlock Direct Creator Contacts Across India",
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 8),
@@ -264,9 +266,10 @@ class _PaywallModalState extends State<PaywallModal> {
           child: ElevatedButton(
             onPressed: _isProcessing
                 ? null
-                : () => _processRazorpayPayment(
-                      title: "Brand Contact Pass",
-                      amount: 49,
+                : () => _activatePlan(
+                      title: "All-Access Brand Plan",
+                      amount: 0,
+                      isFreePromo: true,
                       onSuccess: () => widget.appState.unlockBrandSubscription(),
                     ),
             style: ElevatedButton.styleFrom(
@@ -311,7 +314,7 @@ class _PaywallModalState extends State<PaywallModal> {
               const Icon(Icons.security, size: 13, color: AppTheme.textTertiary),
               const SizedBox(width: 6),
               Text(
-                "Secured by Razorpay API • Test & Live Sandbox Active",
+                "No credit card required during early access",
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ],
@@ -379,8 +382,8 @@ class _PaywallModalState extends State<PaywallModal> {
                 child: OutlinedButton(
                   onPressed: _isProcessing
                       ? null
-                      : () => _processRazorpayPayment(
-                            title: "Gold Creator Membership",
+                      : () => _activatePlan(
+                            title: "Gold Creator Plan",
                             amount: 149,
                             onSuccess: () => widget.appState.upgradeInfluencerTier("gold", days: 90),
                           ),
@@ -389,7 +392,7 @@ class _PaywallModalState extends State<PaywallModal> {
                     foregroundColor: AppTheme.appleGold,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: const Text("Subscribe to Gold • ₹149 via Razorpay", style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: const Text("Switch to Gold • ₹149", style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ),
             ],
@@ -453,8 +456,8 @@ class _PaywallModalState extends State<PaywallModal> {
                 child: ElevatedButton(
                   onPressed: _isProcessing
                       ? null
-                      : () => _processRazorpayPayment(
-                            title: "Burgundy VIP Membership",
+                      : () => _activatePlan(
+                            title: "Burgundy VIP Plan",
                             amount: 399,
                             onSuccess: () => widget.appState.upgradeInfluencerTier("burgundy", days: 180),
                           ),
@@ -463,7 +466,7 @@ class _PaywallModalState extends State<PaywallModal> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: const Text("Unlock Burgundy VIP • ₹399 via Razorpay", style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: const Text("Upgrade to Burgundy VIP • ₹399", style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ),
             ],

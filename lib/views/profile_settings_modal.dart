@@ -39,17 +39,23 @@ class _ProfileSettingsModalState extends State<ProfileSettingsModal> {
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
   ];
 
+  final List<String> _cities = const ["Pune", "Mumbai", "Bengaluru", "Delhi NCR"];
+
   @override
   void initState() {
     super.initState();
     final state = widget.appState;
-    _nameController = TextEditingController(text: state.userName.isNotEmpty ? state.userName : "Amit Thakur");
-    _emailController = TextEditingController(text: state.userEmail.isNotEmpty ? state.userEmail : "shiftlogiciq@gmail.com");
-    _companyController = TextEditingController(
-      text: state.isBrand ? state.brandUser.companyName : "Independent Creator Studio",
+    _nameController = TextEditingController(
+      text: state.userName.isNotEmpty ? state.userName : "",
     );
-    _selectedCity = state.selectedCity;
-    _selectedTheme = "Space Black";
+    _emailController = TextEditingController(
+      text: state.userEmail.isNotEmpty ? state.userEmail : "",
+    );
+    _companyController = TextEditingController(
+      text: state.isBrand ? state.brandUser.companyName : "",
+    );
+    _selectedCity = _cities.contains(state.selectedCity) ? state.selectedCity : "Pune";
+    _selectedTheme = state.selectedTheme;
     if (state.userPhotoUrl.isNotEmpty) {
       _avatarUrl = state.userPhotoUrl;
     }
@@ -227,8 +233,9 @@ class _ProfileSettingsModalState extends State<ProfileSettingsModal> {
 
                   TextFormField(
                     controller: _emailController,
+                    readOnly: state.isAuthenticated,
                     decoration: const InputDecoration(
-                      labelText: "Google SSO Connected Email",
+                      labelText: "Account Email",
                       prefixIcon: Icon(Icons.email_outlined, size: 18),
                     ),
                   ),
@@ -335,20 +342,45 @@ class _ProfileSettingsModalState extends State<ProfileSettingsModal> {
 
           const SizedBox(height: 18),
 
-          // Save Button
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _saveSettings,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isBrand ? AppTheme.appleBlue : AppTheme.appleGold,
-                foregroundColor: isBrand ? Colors.white : Colors.black,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 0,
+          // Save & Sign Out Buttons
+          Row(
+            children: [
+              if (state.isAuthenticated) ...[
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      state.signOut();
+                    },
+                    icon: const Icon(Icons.logout, size: 16),
+                    label: const Text("Sign Out", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.appleRed,
+                      side: BorderSide(color: AppTheme.appleRed.withValues(alpha: 0.4)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _saveSettings,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isBrand ? AppTheme.appleBlue : AppTheme.appleGold,
+                      foregroundColor: isBrand ? Colors.white : Colors.black,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 0,
+                    ),
+                    child: const Text("Save Preferences", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  ),
+                ),
               ),
-              child: const Text("Save Preferences", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            ),
+            ],
           ),
         ],
       ),
@@ -375,12 +407,15 @@ class _ProfileSettingsModalState extends State<ProfileSettingsModal> {
             children: [
               Icon(icon, size: 14, color: isSelected ? AppTheme.appleBlue : AppTheme.textSecondary),
               const SizedBox(width: 6),
-              Text(
-                name,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? Colors.white : AppTheme.textSecondary,
+              Flexible(
+                child: Text(
+                  name,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? Colors.white : AppTheme.textSecondary,
+                  ),
                 ),
               ),
             ],

@@ -1,10 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/influencer.dart';
 import '../models/platform_media.dart';
 import '../services/app_state.dart';
 import '../services/inquiry_bridge_service.dart';
+import '../services/social_sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/inquiry_composer_dialog.dart';
 import '../widgets/universal_media_player.dart';
@@ -186,7 +186,7 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
                           const Icon(Icons.play_circle_outline, size: 15, color: AppTheme.appleBlue),
                           const SizedBox(width: 6),
                           Text(
-                            "LIVE STREAM: ${_activeMedia!.platform.displayName.toUpperCase()} ${_activeMedia!.platform.shortName.toUpperCase()}",
+                            "FEATURED: ${_activeMedia!.platform.displayName.toUpperCase()} ${_activeMedia!.platform.shortName.toUpperCase()}",
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -375,21 +375,23 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
   }
 
   Widget _buildPlatformFilterTabs(Influencer creator) {
+    final available = SocialSyncService.availablePlatformsFor(creator.mediaFeed);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           _buildFilterChip(null, "All (${creator.mediaFeed.length})"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.instagram, "📷 Reels"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.youtube, "▶️ Shorts"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.linkedin, "💼 LinkedIn"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.facebook, "📘 Facebook"),
-          const SizedBox(width: 6),
-          _buildFilterChip(SocialPlatform.twitter, "𝕏 Twitter"),
+          for (final p in available) ...[
+            const SizedBox(width: 6),
+            _buildFilterChip(
+              p,
+              p == SocialPlatform.instagram
+                  ? "📷 Reels"
+                  : (p == SocialPlatform.youtube
+                      ? "▶️ Shorts"
+                      : (p == SocialPlatform.twitter ? "𝕏 X" : "${p.iconEmoji} ${p.displayName}")),
+            ),
+          ],
         ],
       ),
     );
@@ -443,7 +445,7 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
           _buildRateRow("LinkedIn Sponsored Post", "₹${(creator.pricePerReel * 1.2).toInt()}"),
           const Divider(color: AppTheme.borderSubtle, height: 14),
           _buildRateRow(
-            "⚡ Omni-Bundle (IG + YT + LinkedIn)",
+            "All-in-One Bundle (IG + YT + LinkedIn)",
             "₹${(creator.pricePerReel * 2.8).toInt()}",
             isHighlight: true,
           ),
@@ -601,18 +603,6 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
   }
 
   Widget _buildLockedPreview(BuildContext context, Influencer creator) {
-    final cleanPhone = creator.contactPrimary.trim();
-    final phonePrefix = cleanPhone.length >= 4 ? cleanPhone.substring(0, 4) : "+91 ";
-    final phoneRest = cleanPhone.length > 4 ? cleanPhone.substring(4) : "98231 44521";
-
-    final cleanEmail = creator.emailWork.trim();
-    final emailPrefix = cleanEmail.isNotEmpty ? cleanEmail.substring(0, cleanEmail.length >= 2 ? 2 : 1) : "c";
-    final emailRest = cleanEmail.length > 2 ? cleanEmail.substring(2) : "reator@work.in";
-
-    final igHandle = (creator.socialLinks['ig'] ?? '@creator').trim();
-    final igPrefix = igHandle.length >= 3 ? igHandle.substring(0, 3) : "@c";
-    final igRest = igHandle.length > 3 ? igHandle.substring(3) : "reator_official";
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -637,7 +627,7 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
         ),
         const SizedBox(height: 6),
         const Text(
-          "Send an inquiry to unlock verified WhatsApp, phone, and email details directly.",
+          "Send an inquiry to unlock direct WhatsApp, phone, and email details.",
           style: TextStyle(fontSize: 12, color: Color(0xFFA1A1A6), height: 1.35),
         ),
         const SizedBox(height: 12),
@@ -649,14 +639,14 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppTheme.borderSubtle),
           ),
-          child: Column(
+          child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildBlurredFieldRow(Icons.phone_android, "WhatsApp / Mobile", phonePrefix, phoneRest),
-              const SizedBox(height: 6),
-              _buildBlurredFieldRow(Icons.email_outlined, "Work Email", emailPrefix, emailRest),
-              const SizedBox(height: 6),
-              _buildBlurredFieldRow(Icons.camera_alt_outlined, "Instagram Handle", igPrefix, igRest),
+              _HiddenFieldRow(Icons.phone_android, "WhatsApp / Mobile", "Available after inquiry"),
+              SizedBox(height: 6),
+              _HiddenFieldRow(Icons.email_outlined, "Work Email", "Available after inquiry"),
+              SizedBox(height: 6),
+              _HiddenFieldRow(Icons.camera_alt_outlined, "Instagram Handle", "Available after inquiry"),
             ],
           ),
         ),
@@ -707,29 +697,6 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.appleGold),
                 ),
               ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBlurredFieldRow(IconData icon, String label, String visiblePrefix, String blurredRest) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: AppTheme.appleBlue),
-        const SizedBox(width: 8),
-        Text("$label: ", style: const TextStyle(fontSize: 12, color: Color(0xFF8E8E93))),
-        Text(visiblePrefix, style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w600)),
-        Flexible(
-          child: ClipRect(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
-              child: Text(
-                blurredRest,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w600),
-              ),
             ),
           ),
         ),
@@ -890,6 +857,32 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HiddenFieldRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String placeholder;
+
+  const _HiddenFieldRow(this.icon, this.label, this.placeholder);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: AppTheme.appleBlue),
+        const SizedBox(width: 8),
+        Text("$label: ", style: const TextStyle(fontSize: 12, color: Color(0xFF8E8E93))),
+        Flexible(
+          child: Text(
+            placeholder,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Colors.white54, fontStyle: FontStyle.italic),
+          ),
+        ),
+      ],
     );
   }
 }

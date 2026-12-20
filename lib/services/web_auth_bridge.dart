@@ -7,6 +7,8 @@ class GoogleAuthResult {
   final String displayName;
   final String photoUrl;
   final String uid;
+  final String? role;
+  final bool isRedirecting;
   final String? errorMessage;
 
   GoogleAuthResult({
@@ -15,6 +17,8 @@ class GoogleAuthResult {
     this.displayName = "",
     this.photoUrl = "",
     this.uid = "",
+    this.role,
+    this.isRedirecting = false,
     this.errorMessage,
   });
 }
@@ -50,8 +54,16 @@ class SocialOAuthResult {
 }
 
 class WebAuthBridge {
-  static Future<GoogleAuthResult> triggerGoogleSignIn() {
-    return triggerGoogleSignInImpl();
+  static Future<GoogleAuthResult> triggerGoogleSignIn({String? preferredRole}) {
+    return triggerGoogleSignInImpl(preferredRole: preferredRole);
+  }
+
+  static GoogleAuthResult? consumePendingGoogleAuthResult() {
+    return consumePendingGoogleAuthResultImpl();
+  }
+
+  static void signOutGoogle() {
+    signOutGoogleImpl();
   }
 
   static Future<GeoLocationResult> getCurrentCoordinates() {

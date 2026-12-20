@@ -221,7 +221,7 @@ class _ChannelVerificationCardState extends State<ChannelVerificationCard> {
                     Text(
                       isVerified
                           ? "Your profile qualifies for the Verified Badge & priority placement in top Paid/Gold feeds."
-                          : "Verify Instagram via DM to @${SocialVerificationService.officialInstagramHandle}, YouTube OAuth, or 1-time Bio Code to unlock the Verified Badge.",
+                          : "Verify your Instagram via DM to @${SocialVerificationService.officialInstagramHandle}, connect YouTube, or add your 1-time code to unlock the Verified Badge.",
                       style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
                     ),
                   ],
@@ -334,7 +334,7 @@ class _ChannelVerificationCardState extends State<ChannelVerificationCard> {
                         ),
                         Text(
                           verified
-                              ? "Verified via ${method == 'oauth' ? 'OAuth' : (method == 'ig_dm' ? 'IG DM' : (method == 'tweet_oembed' ? 'Tweet oEmbed' : 'Bio Code'))}"
+                              ? "Verified via ${method == 'oauth' ? 'connected account' : (method == 'ig_dm' ? 'Instagram DM' : (method == 'tweet_oembed' ? 'public X post' : 'bio code'))}"
                               : "Pending ownership check",
                           style: TextStyle(
                             fontSize: 10.5,
@@ -421,7 +421,7 @@ class _ChannelVerificationCardState extends State<ChannelVerificationCard> {
                           minimumSize: Size.zero,
                         ),
                         child: Text(
-                          verified && method == 'oauth' ? "Connected ✓" : "Connect OAuth",
+                          verified && method == 'oauth' ? "Connected ✓" : "Connect",
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                         ),
                       ),

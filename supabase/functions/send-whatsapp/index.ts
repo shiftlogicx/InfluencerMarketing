@@ -26,6 +26,19 @@ interface WhatsAppPayload {
   brand_category?: string;
 }
 
+interface MetaTemplateComponent {
+  type: "body" | "button";
+  sub_type?: "url";
+  index?: string;
+  parameters: Array<{ type: "text"; text: string }>;
+}
+
+interface ResolvedTemplate {
+  name: string;
+  languageCode: string;
+  components: MetaTemplateComponent[];
+}
+
 function normalizeE164(raw: string): string {
   const trimmed = (raw || "").trim().replace(/^whatsapp:/i, "");
   const digits = trimmed.replace(/\D/g, "");
@@ -38,6 +51,11 @@ function normalizeE164(raw: string): string {
 function formatTwilioWhatsAppAddress(raw: string): string {
   const e164 = normalizeE164(raw);
   return e164 ? `whatsapp:${e164}` : "";
+}
+
+function sanitizeParam(value: string, fallback: string): string {
+  const clean = (value || "").replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim();
+  return (clean || fallback).slice(0, 120);
 }
 
 function buildMessageBody(payload: WhatsAppPayload): string {
@@ -57,7 +75,7 @@ function buildMessageBody(payload: WhatsAppPayload): string {
     if (isHigherTier) {
       const brandName = payload.brand_name || "A verified brand";
       const contactPerson = payload.brand_person ? ` (${payload.brand_person})` : "";
-      const brandPhone = payload.brand_phone || "Direct chat incoming";
+      const brandPhone = (payload.brand_phone || "").trim() || "Direct chat incoming";
       const budgetNote = (payload.brand_budget || "").trim() ? ` • Rate: ₹${payload.brand_budget}` : "";
       const extraNote = (payload.inquiry_note || "").trim() ? ` Note: "${payload.inquiry_note!.trim()}".` : "";
       return `New Collaboration Lead via influencer.io${refTag}! ${brandName}${contactPerson} from ${location} sent a ${offerType} inquiry${reelNote}${budgetNote}.${extraNote} Expect their WhatsApp/DM from ${brandPhone} shortly!`;
@@ -85,12 +103,165 @@ function buildMessageBody(payload: WhatsAppPayload): string {
   if (isHigherTier) {
     const brandName = payload.brand_name || "A verified brand";
     const contactPerson = payload.brand_person ? ` (${payload.brand_person})` : "";
-    const brandPhone = payload.brand_phone || "No phone listed";
+    const brandPhone = (payload.brand_phone || "").trim() || "Check influencer.io dashboard";
     const category = payload.brand_category || "upcoming collaborations";
     return `influencer.io (${tier.toUpperCase()} Alert): ${brandName}${contactPerson} from ${location} viewed your profile for ${category}! Direct Contact: ${brandPhone}.`;
   }
 
   return `influencer.io Alert: Someone from ${location} just viewed your creator profile! Purchase our Gold or Burgundy higher-tier membership on influencer.io to reveal who viewed your profile and access their business name & direct contact number.`;
+}
+
+function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
+  const languageCode = (Deno.env.get("WHATSAPP_TEMPLATE_LANG") ?? "").trim() || "en_US";
+  const noParams = (Deno.env.get("WHATSAPP_TEMPLATE_NO_PARAMS") ?? "").trim().toLowerCase() === "true";
+
+  const tier = (payload.influencer_tier || "free").toLowerCase();
+  const isHigherTier = tier === "gold" || tier === "burgundy";
+
+  if (payload.event === "otp") {
+    const otpTemplate = (Deno.env.get("WHATSAPP_OTP_TEMPLATE") ?? "").trim();
+    if (!otpTemplate) {
+      throw new Error(
+        "WHATSAPP_OTP_TEMPLATE secret is required to send OTPs outside the 24h Meta session window."
+      );
+    }
+    const code = sanitizeParam(payload.otp_code || "", "000000");
+    const components: MetaTemplateComponent[] = noParams
+      ? []
+      : [{ type: "body", parameters: [{ type: "text", text: code }] }];
+
+    const useAuthButton =
+      (Deno.env.get("WHATSAPP_OTP_AUTH_BUTTON") ?? "").trim().toLowerCase() === "true";
+    if (!noParams && useAuthButton) {
+      components.push({
+        type: "button",
+        sub_type: "url",
+        index: "0",
+        parameters: [{ type: "text", text: code }],
+      });
+    }
+
+    return { name: otpTemplate, languageCode, components };
+  }
+
+  if (payload.event === "direct_inquiry") {
+    const configured =
+      (Deno.env.get("WHATSAPP_INQUIRY_TEMPLATE") ?? "").trim() ||
+      (Deno.env.get("WHATSAPP_VIEW_TEMPLATE") ?? "").trim();
+    const name = configured || "hello_world";
+    if (name === "hello_world" || noParams) {
+      return { name, languageCode, components: [] };
+    }
+
+    const usingInquiryTemplate = Boolean((Deno.env.get("WHATSAPP_INQUIRY_TEMPLATE") ?? "").trim());
+    if (usingInquiryTemplate) {
+      const brandLabel = isHigherTier
+        ? sanitizeParam(payload.brand_name || "", "A verified brand")
+        : sanitizeParam(`A verified ${payload.brand_category || "local"} brand`, "A verified brand");
+      const offerLabel = sanitizeParam(payload.offer_type || "", "Paid Reel");
+      const refLabel = sanitizeParam(payload.deal_ref || "", "Direct");
+      const contactLabel = isHigherTier
+        ? sanitizeParam(payload.brand_phone || "", "Direct chat incoming")
+        : "Upgrade to Gold/Burgundy on influencer.io to reveal";
+      return {
+        name,
+        languageCode,
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: brandLabel },
+              { type: "text", text: offerLabel },
+              { type: "text", text: refLabel },
+              { type: "text", text: contactLabel },
+            ],
+          },
+        ],
+      };
+    }
+
+    // Fallback when only WHATSAPP_VIEW_TEMPLATE is configured (3 parameters)
+    const brandLabel = isHigherTier
+      ? sanitizeParam(payload.brand_name || "", "A verified brand")
+      : "A verified local brand";
+    const locLabel = sanitizeParam(payload.brand_location || "", "your region");
+    const contactLabel = isHigherTier
+      ? sanitizeParam(payload.brand_phone || "", "Direct chat incoming")
+      : "Upgrade on influencer.io";
+    return {
+      name,
+      languageCode,
+      components: [
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: brandLabel },
+            { type: "text", text: locLabel },
+            { type: "text", text: contactLabel },
+          ],
+        },
+      ],
+    };
+  }
+
+  if (payload.event === "welcome") {
+    const name = (Deno.env.get("WHATSAPP_WELCOME_TEMPLATE") ?? "").trim() || "hello_world";
+    if (name === "hello_world" || noParams) {
+      return { name, languageCode, components: [] };
+    }
+    const recipient = sanitizeParam(payload.recipient_name || "", "there");
+    const roleSummary =
+      payload.role === "brand"
+        ? sanitizeParam(
+            (payload.business_name || "").trim()
+              ? `Brand account (${payload.business_name!.trim()})`
+              : "Brand account",
+            "Brand account"
+          )
+        : sanitizeParam(`Creator (${(payload.influencer_tier || "gold").toUpperCase()} tier)`, "Creator");
+
+    return {
+      name,
+      languageCode,
+      components: [
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: recipient },
+            { type: "text", text: roleSummary },
+          ],
+        },
+      ],
+    };
+  }
+
+  // profile_view
+  const name = (Deno.env.get("WHATSAPP_VIEW_TEMPLATE") ?? "").trim() || "hello_world";
+  if (name === "hello_world" || noParams) {
+    return { name, languageCode, components: [] };
+  }
+  const brandLabel = isHigherTier
+    ? sanitizeParam(payload.brand_name || "", "A verified brand")
+    : "A verified local brand";
+  const locLabel = sanitizeParam(payload.brand_location || "", "your region");
+  const contactLabel = isHigherTier
+    ? sanitizeParam(payload.brand_phone || "", "Check influencer.io dashboard")
+    : "Upgrade to Gold/Burgundy on influencer.io";
+
+  return {
+    name,
+    languageCode,
+    components: [
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: brandLabel },
+          { type: "text", text: locLabel },
+          { type: "text", text: contactLabel },
+        ],
+      },
+    ],
+  };
 }
 
 async function sendViaTwilio(
@@ -149,6 +320,8 @@ async function sendViaMeta(
 ) {
   const endpoint = `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`;
   const metaTo = toE164.replace(/\D/g, "");
+  const forceTemplate =
+    (Deno.env.get("WHATSAPP_FORCE_TEMPLATE") ?? "").trim().toLowerCase() === "true";
 
   const postMeta = async (requestBody: Record<string, unknown>) => {
     const res = await fetch(endpoint, {
@@ -168,6 +341,44 @@ async function sendViaMeta(
     }
     return { ok: res.ok, status: res.status, data: parsed, text };
   };
+
+  const sendTemplate = async () => {
+    const tpl = resolveTemplateConfig(payload);
+    const templateBody: Record<string, unknown> = {
+      name: tpl.name,
+      language: { code: tpl.languageCode },
+    };
+    if (tpl.components.length > 0) {
+      templateBody.components = tpl.components;
+    }
+
+    const templateAttempt = await postMeta({
+      messaging_product: "whatsapp",
+      to: metaTo,
+      type: "template",
+      template: templateBody,
+    });
+
+    if (templateAttempt.ok) {
+      const messages = Array.isArray(templateAttempt.data.messages)
+        ? (templateAttempt.data.messages as Array<Record<string, unknown>>)
+        : [];
+      return {
+        provider: "meta_whatsapp_cloud",
+        message_id: messages[0]?.id ?? null,
+        delivery_mode: `template:${tpl.name}`,
+        raw_status: templateAttempt.status,
+      };
+    }
+
+    throw new Error(
+      `Meta WhatsApp Cloud API error (${templateAttempt.status}): ${templateAttempt.text}`
+    );
+  };
+
+  if (forceTemplate) {
+    return await sendTemplate();
+  }
 
   // Primary attempt: real WhatsApp text message (works inside 24h customer-care window or active test sessions)
   const textAttempt = await postMeta({
@@ -198,38 +409,7 @@ async function sendViaMeta(
   const errorCode = Number(metaError.code ?? 0);
 
   if (errorCode === 131047) {
-    const isWelcome = payload.event === "welcome";
-    const configuredTemplate = isWelcome
-      ? Deno.env.get("WHATSAPP_WELCOME_TEMPLATE")
-      : Deno.env.get("WHATSAPP_VIEW_TEMPLATE");
-    const templateName = (configuredTemplate ?? "").trim() || "hello_world";
-    const templateLang = (Deno.env.get("WHATSAPP_TEMPLATE_LANG") ?? "").trim() || "en_US";
-
-    const templateAttempt = await postMeta({
-      messaging_product: "whatsapp",
-      to: metaTo,
-      type: "template",
-      template: {
-        name: templateName,
-        language: { code: templateLang },
-      },
-    });
-
-    if (templateAttempt.ok) {
-      const messages = Array.isArray(templateAttempt.data.messages)
-        ? (templateAttempt.data.messages as Array<Record<string, unknown>>)
-        : [];
-      return {
-        provider: "meta_whatsapp_cloud",
-        message_id: messages[0]?.id ?? null,
-        delivery_mode: `template:${templateName}`,
-        raw_status: templateAttempt.status,
-      };
-    }
-
-    throw new Error(
-      `Meta WhatsApp Cloud API error (${templateAttempt.status}): ${templateAttempt.text}`
-    );
+    return await sendTemplate();
   }
 
   throw new Error(`Meta WhatsApp Cloud API error (${textAttempt.status}): ${textAttempt.text}`);
