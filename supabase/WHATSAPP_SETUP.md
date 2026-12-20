@@ -12,8 +12,8 @@ Add these in **Supabase Dashboard → Project (`zmbutpslrmbrqncuiowr`) → Edge 
 
 ### Recommended Template Secrets (for cold / outside-24h messages)
 - `WHATSAPP_TEMPLATE_LANG` = `en_US` (or `en` depending on your Meta template language)
-- `WHATSAPP_OTP_TEMPLATE` = `influencer_otp` *(Required for OTPs outside 24h window)*
-- `WHATSAPP_OTP_AUTH_BUTTON` = `true` *(Set `true` if using Meta's Authentication category template with a copy-code button; omit or `false` for a plain Utility template)*
+- `WHATSAPP_OTP_TEMPLATE` = `influencer_otp_code` *(Required for OTPs outside 24h window)*
+- `WHATSAPP_OTP_AUTH_BUTTON` = `true` *(Matches the `AUTHENTICATION` copy-code button template created on WABA `2272179010061577`)*
 - `WHATSAPP_INQUIRY_TEMPLATE` = `influencer_direct_inquiry`
 - `WHATSAPP_WELCOME_TEMPLATE` = `influencer_welcome`
 - `WHATSAPP_VIEW_TEMPLATE` = `influencer_profile_view`
@@ -27,14 +27,11 @@ Add these in **Supabase Dashboard → Project (`zmbutpslrmbrqncuiowr`) → Edge 
 
 Create these 4 templates in **Meta Business Suite → WhatsApp Manager → Message Templates**:
 
-### A. `influencer_otp` (Category: **Authentication** or **Utility**)
-- **If Authentication (with copy-code button)**, set `WHATSAPP_OTP_AUTH_BUTTON=true`. Meta provides the preset body (`{{1}} is your verification code.`) + Copy Code button automatically.
-- **If Utility (custom body)**, keep `WHATSAPP_OTP_AUTH_BUTTON=false`:
-  > Your influencer.io signup verification code is {{1}}. Valid for 10 minutes. Never share this code with anyone.
-  - Sample `{{1}}`: `482910`
+### A. `influencer_otp_code` (Category: **Authentication**)
+- Submitted on WABA `2272179010061577` with `COPY_CODE` OTP button (`WHATSAPP_OTP_AUTH_BUTTON=true`). Meta supplies the standard Authentication body + 10-minute expiry footer + Copy Code button automatically.
 
 ### B. `influencer_direct_inquiry` (Category: **Utility**)
-> New collaboration inquiry from {{1}} for {{2}} (Ref #{{3}}). Contact details: {{4}}.
+> Hello! You have received a new collaboration inquiry on influencer.io from {{1}} regarding a {{2}} campaign with reference {{3}}. Please review the brand contact information here: {{4}}. Open your creator dashboard to respond directly.
 - Sample `{{1}}`: `Acme Studios` (or `A verified Tech brand` for Free tier)
 - Sample `{{2}}`: `Paid Reel`
 - Sample `{{3}}`: `PULSE-412`
@@ -46,7 +43,7 @@ Create these 4 templates in **Meta Business Suite → WhatsApp Manager → Messa
 - Sample `{{2}}`: `Creator (GOLD tier)`
 
 ### D. `influencer_profile_view` (Category: **Utility**)
-> influencer.io Alert: {{1}} in {{2}} viewed your creator profile. Direct contact: {{3}}.
+> Hello! A brand representative from {{1}} located in {{2}} recently viewed your creator profile on influencer.io. Contact details: {{3}}. Log in to your creator dashboard to view full campaign details.
 - Sample `{{1}}`: `Acme Studios`
 - Sample `{{2}}`: `Baner, Pune`
 - Sample `{{3}}`: `+91 98220 11440`
