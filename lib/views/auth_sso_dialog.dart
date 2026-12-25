@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/app_state.dart';
 import '../services/supabase_service.dart';
@@ -57,7 +58,88 @@ class AuthSsoDialog extends StatefulWidget {
 class _AuthSsoDialogState extends State<AuthSsoDialog> {
   String get _selectedRole => widget.targetRole;
   bool _isLoading = false;
+  bool _showEmailForm = !kIsWeb;
+  bool _isSignUpMode = false;
   String? _errorMessage;
+
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleEmailAuth() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final name = _nameController.text.trim();
+
+    if (!email.contains('@') || password.length < 4) {
+      setState(() {
+        _errorMessage = "Enter a valid email address and password (min 4 characters).";
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final result = _isSignUpMode
+          ? await SupabaseService.signUpWithCredentials(
+              email: email,
+              password: password,
+              name: name,
+              role: _selectedRole,
+            )
+          : await SupabaseService.signInWithCredentials(
+              email: email,
+              password: password,
+            );
+
+      if (!mounted) return;
+      if (result['success'] != true) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = result['error']?.toString() ?? "Authentication failed.";
+        });
+        return;
+      }
+
+      final user = (result['user'] is Map) ? (result['user'] as Map) : const {};
+      final userRole = user['role']?.toString() ?? _selectedRole;
+      if (!_isSignUpMode && userRole != _selectedRole) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = userRole == 'brand'
+              ? "This email belongs to a Brand account. Please use Brand Sign In."
+              : "This email belongs to a Creator account. Please use Creator Sign In.";
+        });
+        return;
+      }
+
+      await _completeAuthenticatedUser(
+        email: email.toLowerCase(),
+        displayName: user['name']?.toString() ?? (name.isNotEmpty ? name : email.split('@').first),
+        photoUrl: "",
+        allowRoleMismatchBlock: !_isSignUpMode,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = "Could not complete email sign-in. Check connection and try again.";
+        });
+      }
+    }
+  }
 
   Future<void> _handleGoogleSso() async {
     setState(() {
@@ -80,6 +162,9 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
       if (!res.isSuccess || res.email.isEmpty) {
         setState(() {
           _isLoading = false;
+          if (!kIsWeb) {
+            _showEmailForm = true;
+          }
           _errorMessage = res.errorMessage ?? "Google sign-in was cancelled. Please try again.";
         });
         return;
@@ -95,20 +180,43 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
         ).timeout(const Duration(seconds: 10));
       } catch (_) {}
 
+      await _completeAuthenticatedUser(
+        email: res.email,
+        displayName: res.displayName,
+        photoUrl: res.photoUrl,
+        allowRoleMismatchBlock: true,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = "Could not complete sign-in. Please try again.";
+        });
+      }
+    }
+  }
+
+  Future<void> _completeAuthenticatedUser({
+    required String email,
+    required String displayName,
+    required String photoUrl,
+    required bool allowRoleMismatchBlock,
+  }) async {
+    try {
       if (_selectedRole == 'brand') {
-        final existingBrand = await SupabaseService.fetchBrandByEmail(res.email);
+        final existingBrand = await SupabaseService.fetchBrandByEmail(email);
         final existingCreator = existingBrand == null
-            ? await SupabaseService.fetchInfluencerByEmail(res.email)
+            ? await SupabaseService.fetchInfluencerByEmail(email)
             : null;
 
         if (!mounted) return;
 
-        if (existingBrand == null && existingCreator != null) {
+        if (allowRoleMismatchBlock && existingBrand == null && existingCreator != null) {
           WebAuthBridge.signOutGoogle();
           setState(() {
             _isLoading = false;
             _errorMessage =
-                "This Google account is already registered as a Creator. Please use Creator Sign In, or choose a different Google account for your Brand.";
+                "This account is already registered as a Creator. Please use Creator Sign In.";
           });
           return;
         }
@@ -143,10 +251,10 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
             hasAllMandatoryFields;
 
         widget.appState.signInWithGoogle(
-          email: res.email,
-          name: res.displayName,
+          email: email,
+          name: displayName,
           role: 'brand',
-          photoUrl: res.photoUrl,
+          photoUrl: photoUrl,
           isOnboarded: isAlreadyOnboarded,
           brandId: existingBrand?['id']?.toString(),
           companyName: dbCompany,
@@ -157,28 +265,28 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
           industry: dbIndustry.isNotEmpty ? dbIndustry : null,
         );
       } else {
-        final existingCreator = await SupabaseService.fetchInfluencerByEmail(res.email);
+        final existingCreator = await SupabaseService.fetchInfluencerByEmail(email);
         final existingBrand = existingCreator == null
-            ? await SupabaseService.fetchBrandByEmail(res.email)
+            ? await SupabaseService.fetchBrandByEmail(email)
             : null;
 
         if (!mounted) return;
 
-        if (existingCreator == null && existingBrand != null) {
+        if (allowRoleMismatchBlock && existingCreator == null && existingBrand != null) {
           WebAuthBridge.signOutGoogle();
           setState(() {
             _isLoading = false;
             _errorMessage =
-                "This Google account is already registered as a Brand. Please use Brand Sign In, or choose a different Google account for your Creator profile.";
+                "This account is already registered as a Brand. Please use Brand Sign In.";
           });
           return;
         }
 
         widget.appState.signInWithGoogle(
-          email: res.email,
-          name: res.displayName,
+          email: email,
+          name: displayName,
           role: 'influencer',
-          photoUrl: res.photoUrl,
+          photoUrl: photoUrl,
           isOnboarded: existingCreator != null,
           existingInfluencer: existingCreator,
         );
@@ -187,7 +295,7 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
       if (!mounted) return;
       Navigator.of(context).pop();
       widget.onCompleted?.call();
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -223,10 +331,11 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
             )
           ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
             Align(
               alignment: Alignment.topRight,
               child: InkWell(
@@ -340,7 +449,89 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
               ),
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _isLoading ? null : () => setState(() => _showEmailForm = !_showEmailForm),
+              child: Text(
+                _showEmailForm ? "Hide Email Sign In ↑" : "Use Email & Password instead →",
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white70),
+              ),
+            ),
+
+            if (_showEmailForm) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF171720),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Column(
+                  children: [
+                    if (_isSignUpMode) ...[
+                      TextField(
+                        controller: _nameController,
+                        style: const TextStyle(fontSize: 13, color: Colors.white),
+                        decoration: InputDecoration(
+                          labelText: isBrand ? "Your Name / Brand" : "Creator Name",
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.person_outline, size: 17),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    TextField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      style: const TextStyle(fontSize: 13, color: Colors.white),
+                      decoration: const InputDecoration(
+                        labelText: "Email Address",
+                        isDense: true,
+                        prefixIcon: Icon(Icons.email_outlined, size: 17),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: true,
+                      style: const TextStyle(fontSize: 13, color: Colors.white),
+                      decoration: const InputDecoration(
+                        labelText: "Password",
+                        isDense: true,
+                        prefixIcon: Icon(Icons.lock_outline, size: 17),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 40,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _handleEmailAuth,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: isBrand ? Colors.white : Colors.black,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(
+                          _isSignUpMode ? "Create Account & Continue" : "Sign In with Email",
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _isLoading ? null : () => setState(() => _isSignUpMode = !_isSignUpMode),
+                      child: Text(
+                        _isSignUpMode ? "Already have an account? Sign In" : "New here? Create Account",
+                        style: const TextStyle(fontSize: 11.5, color: Colors.white60),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -376,6 +567,7 @@ class _AuthSsoDialogState extends State<AuthSsoDialog> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

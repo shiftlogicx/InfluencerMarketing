@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 import '../models/platform_media.dart';
 import '../services/web_auth_bridge.dart';
 
@@ -43,7 +44,15 @@ class _PlatformEmbeddedMediaViewState extends State<PlatformEmbeddedMediaView> {
 
   void _initController() {
     if (!_supportsWebView) return;
-    final ctrl = WebViewController()
+    final PlatformWebViewControllerCreationParams params =
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? WebKitWebViewControllerCreationParams(
+                allowsInlineMediaPlayback: true,
+                mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+              )
+            : const PlatformWebViewControllerCreationParams();
+
+    final ctrl = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF0D0D12));
     if (ctrl.platform is AndroidWebViewController) {
