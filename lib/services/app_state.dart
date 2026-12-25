@@ -913,6 +913,7 @@ class AppState extends ChangeNotifier {
       final isPremiumTier = tier == 'gold' || tier == 'burgundy';
       SupabaseService.sendWhatsAppProfileViewAlert(
         influencerPhone: clicked.contactPrimary.trim(),
+        recipientName: clicked.name,
         influencerTier: clicked.membershipTier,
         brandName: newView.brandName,
         brandPerson: _brandUser.name,
@@ -1090,6 +1091,7 @@ class AppState extends ChangeNotifier {
 
     final waRes = await SupabaseService.sendWhatsAppDirectInquiryAlert(
       influencerPhone: inf.contactPrimary.trim(),
+      recipientName: inf.name,
       influencerTier: inf.membershipTier,
       dealRef: dealRef,
       offerType: offerType,
@@ -1280,6 +1282,7 @@ class AppState extends ChangeNotifier {
     if (influencer.contactPrimary.trim().isNotEmpty) {
       SupabaseService.sendWhatsAppProfileViewAlert(
         influencerPhone: influencer.contactPrimary.trim(),
+        recipientName: influencer.name,
         influencerTier: influencer.membershipTier,
         brandName: resolvedBrandName,
         brandPerson: _brandUser.name,

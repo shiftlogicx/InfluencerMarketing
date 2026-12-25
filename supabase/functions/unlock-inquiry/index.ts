@@ -130,6 +130,7 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           event: "profile_view",
           recipient_phone: creatorPhone,
+          recipient_name: String(creator.name ?? ""),
           influencer_tier: String(creator.membership_tier ?? "free").toLowerCase(),
           brand_name: payload.brand_name ?? "Verified Brand Partner",
           brand_person: payload.brand_person ?? "",
@@ -175,6 +176,7 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             event: "direct_inquiry",
             recipient_phone: creatorPhone,
+            recipient_name: String(creator.name ?? ""),
             influencer_tier: String(creator.membership_tier ?? "free").toLowerCase(),
             deal_ref: dealRef,
             offer_type: offerType,

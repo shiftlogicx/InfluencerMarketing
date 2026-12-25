@@ -604,6 +604,7 @@ class SupabaseService {
 
   static Future<Map<String, dynamic>> sendWhatsAppProfileViewAlert({
     required String influencerPhone,
+    String recipientName = "",
     required String influencerTier,
     required String brandName,
     required String brandPerson,
@@ -614,6 +615,7 @@ class SupabaseService {
     return _invokeSendWhatsApp({
       "event": "profile_view",
       "recipient_phone": influencerPhone,
+      if (recipientName.trim().isNotEmpty) "recipient_name": recipientName.trim(),
       "influencer_tier": influencerTier.toLowerCase(),
       "brand_name": brandName,
       "brand_person": brandPerson,
@@ -625,6 +627,7 @@ class SupabaseService {
 
   static Future<Map<String, dynamic>> sendWhatsAppDirectInquiryAlert({
     required String influencerPhone,
+    String recipientName = "",
     required String influencerTier,
     required String dealRef,
     required String offerType,
@@ -640,6 +643,7 @@ class SupabaseService {
     return _invokeSendWhatsApp({
       "event": "direct_inquiry",
       "recipient_phone": influencerPhone,
+      if (recipientName.trim().isNotEmpty) "recipient_name": recipientName.trim(),
       "influencer_tier": influencerTier.toLowerCase(),
       "deal_ref": dealRef,
       "offer_type": offerType,

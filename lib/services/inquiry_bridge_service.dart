@@ -54,14 +54,14 @@ class InquiryBridgeService {
     final phoneNote = brand.phone.trim().isNotEmpty ? brand.phone.trim() : 'Direct chat incoming';
 
     if (isHigherTier) {
-      return 'Message from influencer.io (Ref #$dealRef): '
-          '$brandName$contactPerson from $city sent a $offerType inquiry$reelNote '
+      return 'Hello ${creator.name}, you have received a new collaboration inquiry on influencer.io (Ref #$dealRef) '
+          'from $brandName$contactPerson ($city) for a $offerType campaign$reelNote '
           '• Rate: ₹${creator.pricePerReel.toInt()}.$extraNote '
           'Contact: $phoneNote. Open the influencer.io app or log in at $portalUrl to see who contacted you in your feed.';
     }
 
-    return 'Message from influencer.io (Ref #$dealRef): A verified ${creator.category} brand in $city '
-        'just sent you a $offerType inquiry$reelNote! Open the influencer.io app or log in at $portalUrl '
+    return 'Hello ${creator.name}, a verified ${creator.category} brand in $city '
+        'just sent you a $offerType inquiry on influencer.io (Ref #$dealRef)$reelNote! Open the influencer.io app or log in at $portalUrl '
         'to see who contacted you (Gold/Burgundy reveals full contact).';
   }
 

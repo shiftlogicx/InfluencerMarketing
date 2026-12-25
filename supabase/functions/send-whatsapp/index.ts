@@ -65,9 +65,10 @@ function sanitizeParam(value: string, fallback: string, maxLen = 220): string {
 
 function buildMessageBody(payload: WhatsAppPayload): string {
   const portalUrl = getPortalUrl();
+  const creatorName = sanitizeParam(payload.recipient_name || "", "Creator", 60);
   if (payload.event === "otp") {
     const code = (payload.otp_code || "").trim() || "000000";
-    return `Your influencer.io signup verification code is ${code}. Valid for 10 minutes. Never share this code with anyone.`;
+    return `Hello ${creatorName}, your influencer.io signup verification code is ${code}. Valid for 10 minutes. Never share this code with anyone.`;
   }
 
   if (payload.event === "direct_inquiry") {
@@ -84,10 +85,10 @@ function buildMessageBody(payload: WhatsAppPayload): string {
       const brandPhone = (payload.brand_phone || "").trim() || "Direct chat incoming";
       const budgetNote = (payload.brand_budget || "").trim() ? ` • Rate: ₹${payload.brand_budget}` : "";
       const extraNote = (payload.inquiry_note || "").trim() ? ` Note: "${payload.inquiry_note!.trim()}".` : "";
-      return `Message from influencer.io${refTag}: ${brandName}${contactPerson} from ${location} sent a ${offerType} inquiry${reelNote}${budgetNote}.${extraNote} Contact: ${brandPhone}. Open the influencer.io app or log in at ${portalUrl} to see who contacted you in your feed.`;
+      return `Hello ${creatorName}, you have a new inquiry on influencer.io${refTag} from ${brandName}${contactPerson} (${location}) for a ${offerType} campaign${reelNote}${budgetNote}.${extraNote} Contact: ${brandPhone}. Open the influencer.io app or log in at ${portalUrl} to see who contacted you in your feed.`;
     }
 
-    return `Message from influencer.io${refTag}: A verified ${payload.brand_category || "local"} brand in ${location} just sent you a ${offerType} inquiry${reelNote}! Open the influencer.io app or log in at ${portalUrl} (Gold/Burgundy reveals full brand name & phone).`;
+    return `Hello ${creatorName}, a verified ${payload.brand_category || "local"} brand in ${location} just sent you a ${offerType} inquiry on influencer.io${refTag}${reelNote}! Open the influencer.io app or log in at ${portalUrl} (Gold/Burgundy reveals full brand name & phone).`;
   }
 
   if (payload.event === "welcome") {
@@ -95,10 +96,10 @@ function buildMessageBody(payload: WhatsAppPayload): string {
     if (payload.role === "brand") {
       const biz = (payload.business_name || "").trim();
       const bizNote = biz ? ` for ${biz}` : "";
-      return `Welcome to influencer.io, ${name}! Your brand account${bizNote} is now active on the influencer.io app & web portal (${portalUrl}). Discover verified regional creators and send direct inquiries cleanly.`;
+      return `Hello ${name}, welcome to influencer.io! Your brand account${bizNote} is now active on the influencer.io app & web portal (${portalUrl}). Discover verified regional creators and send direct inquiries cleanly.`;
     }
     const tier = (payload.influencer_tier || "gold").toUpperCase();
-    return `Welcome to influencer.io, ${name}! You have successfully signed up as a Creator (${tier} tier). Open the influencer.io app or log in at ${portalUrl} to manage your media kit and view brand inquiries.`;
+    return `Hello ${name}, welcome to influencer.io! You have successfully signed up as a Creator (${tier} tier). Open the influencer.io app or log in at ${portalUrl} to manage your media kit and view brand inquiries.`;
   }
 
   // Profile View alert with Gold / Burgundy vs Lower Tier visibility
@@ -111,13 +112,13 @@ function buildMessageBody(payload: WhatsAppPayload): string {
     const contactPerson = payload.brand_person ? ` (${payload.brand_person})` : "";
     const brandPhone = (payload.brand_phone || "").trim() || "Check dashboard";
     const category = payload.brand_category || "upcoming collaborations";
-    return `Message from influencer.io (${tier.toUpperCase()} Alert): ${brandName}${contactPerson} from ${location} viewed your profile for ${category}! Direct Contact: ${brandPhone}. Open the influencer.io app or log in at ${portalUrl} to see your feed.`;
+    return `Hello ${creatorName}, ${brandName}${contactPerson} from ${location} viewed your influencer.io profile (${tier.toUpperCase()} Alert) for ${category}! Direct Contact: ${brandPhone}. Open the influencer.io app or log in at ${portalUrl} to see your feed.`;
   }
 
-  return `Message from influencer.io: Someone from ${location} just viewed your creator profile! Open the influencer.io app or log in at ${portalUrl} to view your leads (Gold/Burgundy reveals brand contact details).`;
+  return `Hello ${creatorName}, someone from ${location} just viewed your creator profile on influencer.io! Open the influencer.io app or log in at ${portalUrl} to view your leads (Gold/Burgundy reveals brand contact details).`;
 }
 
-function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
+function resolveTemplateConfig(payload: WhatsAppPayload, forceLegacyV1 = false): ResolvedTemplate {
   const languageCode = (Deno.env.get("WHATSAPP_TEMPLATE_LANG") ?? "").trim() || "en_US";
   const noParams = (Deno.env.get("WHATSAPP_TEMPLATE_NO_PARAMS") ?? "").trim().toLowerCase() === "true";
   const portalUrl = getPortalUrl();
@@ -152,15 +153,16 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
   }
 
   if (payload.event === "direct_inquiry") {
-    const configured =
-      (Deno.env.get("WHATSAPP_INQUIRY_TEMPLATE") ?? "").trim() ||
-      (Deno.env.get("WHATSAPP_VIEW_TEMPLATE") ?? "").trim();
-    const name = configured || "hello_world";
+    const configuredInquiry = (Deno.env.get("WHATSAPP_INQUIRY_TEMPLATE") ?? "").trim();
+    const configuredView = (Deno.env.get("WHATSAPP_VIEW_TEMPLATE") ?? "").trim();
+    const rawName = configuredInquiry || configuredView || "hello_world";
+    const name = forceLegacyV1 && rawName.endsWith("_v2") ? rawName.replace(/_v2$/, "") : rawName;
     if (name === "hello_world" || noParams) {
       return { name, languageCode, components: [] };
     }
 
-    const usingInquiryTemplate = Boolean((Deno.env.get("WHATSAPP_INQUIRY_TEMPLATE") ?? "").trim());
+    const creatorName = sanitizeParam(payload.recipient_name || "", "Creator", 60);
+    const usingInquiryTemplate = Boolean(configuredInquiry);
     if (usingInquiryTemplate) {
       const brandLabel = isHigherTier
         ? sanitizeParam(payload.brand_name || "", "A verified brand")
@@ -178,16 +180,49 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
       const rawPhone = (payload.brand_phone || "").trim();
       const rawNote = (payload.inquiry_note || "").trim();
       const noteSnippet = rawNote ? ` | Brief: "${rawNote}"` : "";
+
+      if (name === "influencer_direct_inquiry_v2") {
+        const contactLabel = isHigherTier
+          ? sanitizeParam(
+              rawPhone
+                ? `${rawPhone}${noteSnippet} — Open influencer.io app or log in at ${portalUrl}`
+                : `Open the influencer.io app or log in at ${portalUrl}${noteSnippet}`,
+              portalUrl,
+              320
+            )
+          : sanitizeParam(
+              `${rawNote ? `Brief: "${rawNote}" — ` : ""}Open the influencer.io app or log in at ${portalUrl} (Gold/Burgundy reveals phone)`,
+              portalUrl,
+              320
+            );
+        return {
+          name,
+          languageCode,
+          components: [
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: creatorName },
+                { type: "text", text: brandLabel },
+                { type: "text", text: offerLabel },
+                { type: "text", text: refLabel },
+                { type: "text", text: contactLabel },
+              ],
+            },
+          ],
+        };
+      }
+
       const contactLabel = isHigherTier
         ? sanitizeParam(
             rawPhone
-              ? `${rawPhone}${noteSnippet} — Open influencer.io app or log in at ${portalUrl} to view in your feed`
-              : `Open the influencer.io app or log in at ${portalUrl}${noteSnippet} to view who contacted you`,
+              ? `Hello ${creatorName}, ${rawPhone}${noteSnippet} — Open influencer.io app or log in at ${portalUrl} to view in your feed`
+              : `Hello ${creatorName}, open the influencer.io app or log in at ${portalUrl}${noteSnippet} to view who contacted you`,
             portalUrl,
             320
           )
         : sanitizeParam(
-            `${rawNote ? `Brief: "${rawNote}" — ` : ""}Open the influencer.io app or log in at ${portalUrl} to see who contacted you (Gold/Burgundy reveals phone)`,
+            `Hello ${creatorName}, ${rawNote ? `Brief: "${rawNote}" — ` : ""}open the influencer.io app or log in at ${portalUrl} to see who contacted you (Gold/Burgundy reveals phone)`,
             portalUrl,
             320
           );
@@ -208,7 +243,7 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
       };
     }
 
-    // Fallback when only WHATSAPP_VIEW_TEMPLATE is configured (3 parameters)
+    // Fallback when only WHATSAPP_VIEW_TEMPLATE is configured
     const brandLabel = isHigherTier
       ? sanitizeParam(payload.brand_name || "", "A verified brand")
       : "A verified local brand";
@@ -217,11 +252,11 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
     const contactLabel = isHigherTier
       ? sanitizeParam(
           rawPhone
-            ? `${rawPhone} (Open influencer.io app or ${portalUrl})`
-            : `Open influencer.io app or ${portalUrl}`,
+            ? `Hello ${creatorName}, ${rawPhone} (Open influencer.io app or ${portalUrl})`
+            : `Hello ${creatorName}, open influencer.io app or ${portalUrl}`,
           portalUrl
         )
-      : sanitizeParam(`Open influencer.io app or ${portalUrl} (Upgrade to reveal)`, portalUrl);
+      : sanitizeParam(`Hello ${creatorName}, open influencer.io app or ${portalUrl} (Upgrade to reveal)`, portalUrl);
     return {
       name,
       languageCode,
@@ -270,24 +305,56 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
   }
 
   // profile_view
-  const name = (Deno.env.get("WHATSAPP_VIEW_TEMPLATE") ?? "").trim() || "hello_world";
+  const rawViewName = (Deno.env.get("WHATSAPP_VIEW_TEMPLATE") ?? "").trim() || "hello_world";
+  const name = forceLegacyV1 && rawViewName.endsWith("_v2") ? rawViewName.replace(/_v2$/, "") : rawViewName;
   if (name === "hello_world" || noParams) {
     return { name, languageCode, components: [] };
   }
+  const creatorName = sanitizeParam(payload.recipient_name || "", "Creator", 60);
   const brandLabel = isHigherTier
     ? sanitizeParam(payload.brand_name || "", "A verified brand")
     : "A verified local brand";
   const locLabel = sanitizeParam(payload.brand_location || "", "your region");
   const rawPhone = (payload.brand_phone || "").trim();
+
+  if (name === "influencer_profile_view_v2") {
+    const contactLabel = isHigherTier
+      ? sanitizeParam(
+          rawPhone
+            ? `${rawPhone} (Open influencer.io app or ${portalUrl})`
+            : `Open influencer.io app or ${portalUrl}`,
+          portalUrl
+        )
+      : sanitizeParam(
+          `Open the influencer.io app or log in at ${portalUrl} (Upgrade to reveal)`,
+          portalUrl
+        );
+    return {
+      name,
+      languageCode,
+      components: [
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: creatorName },
+            { type: "text", text: brandLabel },
+            { type: "text", text: locLabel },
+            { type: "text", text: contactLabel },
+          ],
+        },
+      ],
+    };
+  }
+
   const contactLabel = isHigherTier
     ? sanitizeParam(
         rawPhone
-          ? `${rawPhone} (Open influencer.io app or ${portalUrl})`
-          : `Open influencer.io app or ${portalUrl}`,
+          ? `Hello ${creatorName}, ${rawPhone} (Open influencer.io app or ${portalUrl})`
+          : `Hello ${creatorName}, open influencer.io app or ${portalUrl}`,
         portalUrl
       )
     : sanitizeParam(
-        `Open the influencer.io app or log in at ${portalUrl} (Upgrade to reveal)`,
+        `Hello ${creatorName}, open the influencer.io app or log in at ${portalUrl} (Upgrade to reveal)`,
         portalUrl
       );
 
@@ -385,8 +452,15 @@ async function sendViaMeta(
     return { ok: res.ok, status: res.status, data: parsed, text };
   };
 
-  const sendTemplate = async () => {
-    const tpl = resolveTemplateConfig(payload);
+  const sendTemplate = async (
+    forceLegacyV1 = false
+  ): Promise<{
+    provider: string;
+    message_id: unknown;
+    delivery_mode: string;
+    raw_status: number;
+  }> => {
+    const tpl = resolveTemplateConfig(payload, forceLegacyV1);
     const templateBody: Record<string, unknown> = {
       name: tpl.name,
       language: { code: tpl.languageCode },
@@ -412,6 +486,15 @@ async function sendViaMeta(
         delivery_mode: `template:${tpl.name}`,
         raw_status: templateAttempt.status,
       };
+    }
+
+    // If a v2 personalized template is still PENDING approval in Meta, fall back cleanly to v1
+    if (!forceLegacyV1 && tpl.name.endsWith("_v2")) {
+      const metaTplErr = (templateAttempt.data.error ?? {}) as Record<string, unknown>;
+      const code = Number(metaTplErr.code ?? 0);
+      if (code === 132001 || code === 132015 || templateAttempt.status === 404) {
+        return await sendTemplate(true);
+      }
     }
 
     throw new Error(
