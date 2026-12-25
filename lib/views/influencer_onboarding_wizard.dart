@@ -39,6 +39,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
   late TextEditingController _emailWorkController;
   final TextEditingController _otpController = TextEditingController();
   bool _isPhoneVerified = false;
+  bool _isPhonePrivate = true;
   String _verifiedPhone = "";
   bool _isSendingOtp = false;
   String? _pendingOtpCode;
@@ -120,6 +121,9 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
     _featuredXController = TextEditingController(text: creator.socialLinks['featured_x'] ?? "");
 
     _isPhoneVerified = creator.socialLinks['verified_phone'] == 'true';
+    _isPhonePrivate = creator.socialLinks.containsKey('phone_private')
+        ? creator.isPhonePrivate
+        : (!widget.appState.isCreatorOnboarded || creator.contactPrimary.trim().isEmpty);
     _verifiedPhone = _isPhoneVerified ? _phonePrimaryController.text.trim() : "";
     _phonePrimaryController.addListener(() {
       final current = _phonePrimaryController.text.trim();
@@ -284,6 +288,7 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
       "snap": _snapController.text.trim(),
       "x": _xController.text.trim(),
       "verification_code": _verificationCode,
+      "phone_private": _isPhonePrivate ? "true" : "false",
       if (_isPhoneVerified) "verified_phone": "true",
       for (final entry in _verifiedMethods.entries)
         "verified_${Influencer.socialKeyFor(entry.key)}": entry.value,
@@ -315,12 +320,37 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
 
   void _saveAndPublishProfile() async {
     final phoneDigits = _phonePrimaryController.text.replaceAll(RegExp(r'\D'), '');
-    if (phoneDigits.length < 10) {
+    final workEmail = _emailWorkController.text.trim();
+    if (!_isPhonePrivate && phoneDigits.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: AppTheme.appleOrange,
           content: Text(
-            "Please enter a valid 10-digit Primary Phone / WhatsApp number to receive welcome & brand view alerts.",
+            "Enter a valid 10-digit WhatsApp number (or turn on Private Number Mode to use IG DM & Work Email only).",
+            style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      return;
+    }
+    if (phoneDigits.isNotEmpty && phoneDigits.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppTheme.appleOrange,
+          content: Text(
+            "Phone number must be at least 10 digits (or leave it blank to use IG DM & Work Email).",
+            style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      return;
+    }
+    if (phoneDigits.isEmpty && workEmail.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppTheme.appleOrange,
+          content: Text(
+            "Provide either a WhatsApp number for private alerts or a Work Email for brands.",
             style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
           ),
         ),
@@ -830,15 +860,67 @@ class _InfluencerOnboardingWizardState extends State<InfluencerOnboardingWizard>
       children: [
         Text("Contact Details", style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 6),
-        const Text("Phone, WhatsApp, and work email where verified brands will reach out to you.", style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
-        const SizedBox(height: 24),
+        const Text("Control how brands reach you while keeping your personal number safe from scrapers.", style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: _isPhonePrivate
+                ? AppTheme.appleGreen.withValues(alpha: 0.08)
+                : AppTheme.appleBlue.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: _isPhonePrivate
+                  ? AppTheme.appleGreen.withValues(alpha: 0.45)
+                  : AppTheme.appleBlue.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                _isPhonePrivate ? Icons.shield_outlined : Icons.chat_outlined,
+                color: _isPhonePrivate ? AppTheme.appleGreen : AppTheme.appleBlue,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isPhonePrivate
+                          ? "Keep my phone number private (Recommended — Anti-Spam)"
+                          : "Share WhatsApp directly with unlocked brands",
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _isPhonePrivate
+                          ? "Never shown to brands or scrapers. Used only server-side for automated brand alerts; brands reach you via IG DM or Work Email."
+                          : "Verified brands who send an inquiry unlock your direct phone & WhatsApp contact.",
+                      style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, height: 1.35),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _isPhonePrivate,
+                activeThumbColor: AppTheme.appleGreen,
+                onChanged: (val) => setState(() => _isPhonePrivate = val),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
         Row(
           children: [
             Expanded(
               child: TextFormField(
                 controller: _phonePrimaryController,
                 decoration: InputDecoration(
-                  labelText: "Primary Phone / WhatsApp",
+                  labelText: _isPhonePrivate
+                      ? "Private WhatsApp (Optional • Never Public)"
+                      : "Primary Phone / WhatsApp",
                   prefixIcon: const Icon(Icons.phone_iphone, size: 18),
                   suffixIcon: _isPhoneVerified
                       ? const Icon(Icons.verified, color: AppTheme.appleGreen, size: 18)

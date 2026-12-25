@@ -6,6 +6,8 @@ import '../theme/app_theme.dart';
 import 'web_auth_bridge.dart';
 
 class InquiryBridgeService {
+  static const String portalUrl = 'https://creatorpulse-app.web.app';
+
   static String generateDealRef(String influencerId) {
     final hash = (influencerId.hashCode.abs() + DateTime.now().millisecondsSinceEpoch % 900) % 899 + 100;
     return 'PULSE-$hash';
@@ -52,15 +54,15 @@ class InquiryBridgeService {
     final phoneNote = brand.phone.trim().isNotEmpty ? brand.phone.trim() : 'Direct chat incoming';
 
     if (isHigherTier) {
-      return 'New Collaboration Lead via influencer.io (Ref #$dealRef)! '
+      return 'Message from influencer.io (Ref #$dealRef): '
           '$brandName$contactPerson from $city sent a $offerType inquiry$reelNote '
           '• Rate: ₹${creator.pricePerReel.toInt()}.$extraNote '
-          'Expect their WhatsApp/DM from $phoneNote shortly!';
+          'Contact: $phoneNote. Open the influencer.io app or log in at $portalUrl to see who contacted you in your feed.';
     }
 
-    return 'influencer.io Alert (Ref #$dealRef): A verified ${creator.category} brand in $city '
-        'just sent you a $offerType inquiry$reelNote! Upgrade to Gold or Burgundy on influencer.io '
-        'to reveal their brand name & direct WhatsApp number.';
+    return 'Message from influencer.io (Ref #$dealRef): A verified ${creator.category} brand in $city '
+        'just sent you a $offerType inquiry$reelNote! Open the influencer.io app or log in at $portalUrl '
+        'to see who contacted you (Gold/Burgundy reveals full contact).';
   }
 
   static void openBrandedWhatsAppChat({
@@ -71,6 +73,7 @@ class InquiryBridgeService {
     String? reelTitle,
     String? customNote,
   }) {
+    if (!creator.canShareDirectPhone) return;
     final digits = creator.contactPrimary.replaceAll(RegExp(r'\D'), '');
     if (digits.isEmpty) return;
     final phoneE164 = digits.length == 10 ? '91$digits' : digits;

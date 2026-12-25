@@ -66,6 +66,8 @@ class Influencer {
   bool get isGold => membershipTier == "gold";
   bool get isBurgundy => membershipTier == "burgundy";
   bool get isPremium => isGold || isBurgundy;
+  bool get isPhonePrivate => socialLinks['phone_private']?.toLowerCase() == 'true';
+  bool get canShareDirectPhone => !isPhonePrivate && contactPrimary.trim().isNotEmpty;
 
   static String socialKeyFor(SocialPlatform platform) {
     switch (platform) {

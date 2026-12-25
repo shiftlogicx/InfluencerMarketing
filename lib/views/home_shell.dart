@@ -765,7 +765,7 @@ class _HomeShellState extends State<HomeShell> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  "Phone: ${creator.contactPrimary} • Email: ${creator.emailWork} • ${creator.city}",
+                                  "${creator.canShareDirectPhone ? 'Phone: ${creator.contactPrimary}' : 'Phone: Private'} • Email: ${creator.emailWork} • ${creator.city}",
                                   style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                                 ),
                               ],

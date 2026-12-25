@@ -80,11 +80,13 @@ class PlatformMedia {
     this.isFeatured = false,
   });
 
-  /// Factory helper to build an embeddable URL based on the platform
-  String get embedUrl {
+  /// Factory helper to build an embeddable URL based on the platform (sound enabled by default).
+  String get embedUrl => embedUrlWith(muted: false);
+
+  String embedUrlWith({bool muted = false}) {
     switch (platform) {
       case SocialPlatform.youtube:
-        return "https://www.youtube-nocookie.com/embed/$externalId?autoplay=1&mute=1&playsinline=1&rel=0";
+        return "https://www.youtube-nocookie.com/embed/$externalId?autoplay=1&mute=${muted ? 1 : 0}&playsinline=1&rel=0&enablejsapi=1";
       case SocialPlatform.instagram:
         if (mediaUrl.contains("/p/")) {
           return "https://www.instagram.com/p/$externalId/embed/";
@@ -95,7 +97,7 @@ class PlatformMedia {
       case SocialPlatform.facebook:
         final encodedUrl = Uri.encodeComponent(mediaUrl);
         if (mediaUrl.contains("/reel/") || mediaUrl.contains("/videos/") || mediaUrl.contains("/watch")) {
-          return "https://www.facebook.com/plugins/video.php?href=$encodedUrl&show_text=false&autoplay=true&muted=true";
+          return "https://www.facebook.com/plugins/video.php?href=$encodedUrl&show_text=false&autoplay=true&muted=${muted ? 'true' : 'false'}";
         }
         return "https://www.facebook.com/plugins/post.php?href=$encodedUrl&show_text=true";
       case SocialPlatform.twitter:

@@ -53,12 +53,18 @@ function formatTwilioWhatsAppAddress(raw: string): string {
   return e164 ? `whatsapp:${e164}` : "";
 }
 
-function sanitizeParam(value: string, fallback: string): string {
+function getPortalUrl(): string {
+  const configured = (Deno.env.get("APP_PORTAL_URL") ?? "").trim();
+  return configured || "https://creatorpulse-app.web.app";
+}
+
+function sanitizeParam(value: string, fallback: string, maxLen = 220): string {
   const clean = (value || "").replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim();
-  return (clean || fallback).slice(0, 120);
+  return (clean || fallback).slice(0, maxLen);
 }
 
 function buildMessageBody(payload: WhatsAppPayload): string {
+  const portalUrl = getPortalUrl();
   if (payload.event === "otp") {
     const code = (payload.otp_code || "").trim() || "000000";
     return `Your influencer.io signup verification code is ${code}. Valid for 10 minutes. Never share this code with anyone.`;
@@ -78,10 +84,10 @@ function buildMessageBody(payload: WhatsAppPayload): string {
       const brandPhone = (payload.brand_phone || "").trim() || "Direct chat incoming";
       const budgetNote = (payload.brand_budget || "").trim() ? ` • Rate: ₹${payload.brand_budget}` : "";
       const extraNote = (payload.inquiry_note || "").trim() ? ` Note: "${payload.inquiry_note!.trim()}".` : "";
-      return `New Collaboration Lead via influencer.io${refTag}! ${brandName}${contactPerson} from ${location} sent a ${offerType} inquiry${reelNote}${budgetNote}.${extraNote} Expect their WhatsApp/DM from ${brandPhone} shortly!`;
+      return `Message from influencer.io${refTag}: ${brandName}${contactPerson} from ${location} sent a ${offerType} inquiry${reelNote}${budgetNote}.${extraNote} Contact: ${brandPhone}. Open the influencer.io app or log in at ${portalUrl} to see who contacted you in your feed.`;
     }
 
-    return `influencer.io Alert${refTag}: A verified ${payload.brand_category || "local"} brand in ${location} just sent you a ${offerType} inquiry${reelNote}! Upgrade to Gold or Burgundy on influencer.io to reveal their brand name & direct WhatsApp number.`;
+    return `Message from influencer.io${refTag}: A verified ${payload.brand_category || "local"} brand in ${location} just sent you a ${offerType} inquiry${reelNote}! Open the influencer.io app or log in at ${portalUrl} (Gold/Burgundy reveals full brand name & phone).`;
   }
 
   if (payload.event === "welcome") {
@@ -89,10 +95,10 @@ function buildMessageBody(payload: WhatsAppPayload): string {
     if (payload.role === "brand") {
       const biz = (payload.business_name || "").trim();
       const bizNote = biz ? ` for ${biz}` : "";
-      return `Welcome to influencer.io, ${name}! Your brand account${bizNote} is now active. Discover verified regional creators and send direct inquiries cleanly.`;
+      return `Welcome to influencer.io, ${name}! Your brand account${bizNote} is now active on the influencer.io app & web portal (${portalUrl}). Discover verified regional creators and send direct inquiries cleanly.`;
     }
     const tier = (payload.influencer_tier || "gold").toUpperCase();
-    return `Welcome to influencer.io, ${name}! You have successfully signed up as a Creator (${tier} tier). Brands can now discover your media kit and reach out directly.`;
+    return `Welcome to influencer.io, ${name}! You have successfully signed up as a Creator (${tier} tier). Open the influencer.io app or log in at ${portalUrl} to manage your media kit and view brand inquiries.`;
   }
 
   // Profile View alert with Gold / Burgundy vs Lower Tier visibility
@@ -103,17 +109,18 @@ function buildMessageBody(payload: WhatsAppPayload): string {
   if (isHigherTier) {
     const brandName = payload.brand_name || "A verified brand";
     const contactPerson = payload.brand_person ? ` (${payload.brand_person})` : "";
-    const brandPhone = (payload.brand_phone || "").trim() || "Check influencer.io dashboard";
+    const brandPhone = (payload.brand_phone || "").trim() || "Check dashboard";
     const category = payload.brand_category || "upcoming collaborations";
-    return `influencer.io (${tier.toUpperCase()} Alert): ${brandName}${contactPerson} from ${location} viewed your profile for ${category}! Direct Contact: ${brandPhone}.`;
+    return `Message from influencer.io (${tier.toUpperCase()} Alert): ${brandName}${contactPerson} from ${location} viewed your profile for ${category}! Direct Contact: ${brandPhone}. Open the influencer.io app or log in at ${portalUrl} to see your feed.`;
   }
 
-  return `influencer.io Alert: Someone from ${location} just viewed your creator profile! Purchase our Gold or Burgundy higher-tier membership on influencer.io to reveal who viewed your profile and access their business name & direct contact number.`;
+  return `Message from influencer.io: Someone from ${location} just viewed your creator profile! Open the influencer.io app or log in at ${portalUrl} to view your leads (Gold/Burgundy reveals brand contact details).`;
 }
 
 function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
   const languageCode = (Deno.env.get("WHATSAPP_TEMPLATE_LANG") ?? "").trim() || "en_US";
   const noParams = (Deno.env.get("WHATSAPP_TEMPLATE_NO_PARAMS") ?? "").trim().toLowerCase() === "true";
+  const portalUrl = getPortalUrl();
 
   const tier = (payload.influencer_tier || "free").toLowerCase();
   const isHigherTier = tier === "gold" || tier === "burgundy";
@@ -158,11 +165,32 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
       const brandLabel = isHigherTier
         ? sanitizeParam(payload.brand_name || "", "A verified brand")
         : sanitizeParam(`A verified ${payload.brand_category || "local"} brand`, "A verified brand");
-      const offerLabel = sanitizeParam(payload.offer_type || "", "Paid Reel");
+      const rawOffer = (payload.offer_type || "").trim() || "Paid Reel";
+      const rawReel = (payload.reel_title || "").trim();
+      const rawBudget = (payload.brand_budget || "").trim();
+      const offerSummary = [
+        rawOffer,
+        ...(rawReel ? [`(${rawReel})`] : []),
+        ...(rawBudget ? [`• ₹${rawBudget}`] : []),
+      ].join(" ");
+      const offerLabel = sanitizeParam(offerSummary, "Paid Reel");
       const refLabel = sanitizeParam(payload.deal_ref || "", "Direct");
+      const rawPhone = (payload.brand_phone || "").trim();
+      const rawNote = (payload.inquiry_note || "").trim();
+      const noteSnippet = rawNote ? ` | Brief: "${rawNote}"` : "";
       const contactLabel = isHigherTier
-        ? sanitizeParam(payload.brand_phone || "", "Direct chat incoming")
-        : "Upgrade to Gold/Burgundy on influencer.io to reveal";
+        ? sanitizeParam(
+            rawPhone
+              ? `${rawPhone}${noteSnippet} — Open influencer.io app or log in at ${portalUrl} to view in your feed`
+              : `Open the influencer.io app or log in at ${portalUrl}${noteSnippet} to view who contacted you`,
+            portalUrl,
+            320
+          )
+        : sanitizeParam(
+            `${rawNote ? `Brief: "${rawNote}" — ` : ""}Open the influencer.io app or log in at ${portalUrl} to see who contacted you (Gold/Burgundy reveals phone)`,
+            portalUrl,
+            320
+          );
       return {
         name,
         languageCode,
@@ -185,9 +213,15 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
       ? sanitizeParam(payload.brand_name || "", "A verified brand")
       : "A verified local brand";
     const locLabel = sanitizeParam(payload.brand_location || "", "your region");
+    const rawPhone = (payload.brand_phone || "").trim();
     const contactLabel = isHigherTier
-      ? sanitizeParam(payload.brand_phone || "", "Direct chat incoming")
-      : "Upgrade on influencer.io";
+      ? sanitizeParam(
+          rawPhone
+            ? `${rawPhone} (Open influencer.io app or ${portalUrl})`
+            : `Open influencer.io app or ${portalUrl}`,
+          portalUrl
+        )
+      : sanitizeParam(`Open influencer.io app or ${portalUrl} (Upgrade to reveal)`, portalUrl);
     return {
       name,
       languageCode,
@@ -244,9 +278,18 @@ function resolveTemplateConfig(payload: WhatsAppPayload): ResolvedTemplate {
     ? sanitizeParam(payload.brand_name || "", "A verified brand")
     : "A verified local brand";
   const locLabel = sanitizeParam(payload.brand_location || "", "your region");
+  const rawPhone = (payload.brand_phone || "").trim();
   const contactLabel = isHigherTier
-    ? sanitizeParam(payload.brand_phone || "", "Check influencer.io dashboard")
-    : "Upgrade to Gold/Burgundy on influencer.io";
+    ? sanitizeParam(
+        rawPhone
+          ? `${rawPhone} (Open influencer.io app or ${portalUrl})`
+          : `Open influencer.io app or ${portalUrl}`,
+        portalUrl
+      )
+    : sanitizeParam(
+        `Open the influencer.io app or log in at ${portalUrl} (Upgrade to reveal)`,
+        portalUrl
+      );
 
   return {
     name,

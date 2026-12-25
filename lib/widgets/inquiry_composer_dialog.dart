@@ -212,7 +212,7 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
                 maxLines: 2,
                 style: const TextStyle(fontSize: 12.5, color: Colors.white),
                 decoration: const InputDecoration(
-                  labelText: '2. Quick Note (Optional)',
+                  labelText: '2. Message / Collaboration Brief (Sent via Backend)',
                   hintText: 'e.g. Store launch tasting this Saturday at FC Road...',
                 ),
               ),
@@ -249,6 +249,30 @@ class _InquiryComposerDialogState extends State<InquiryComposerDialog> {
                   ],
                 ),
               ),
+              if (creator.isPhonePrivate) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.appleBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.appleBlue.withValues(alpha: 0.35)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.shield_outlined, size: 14, color: AppTheme.appleBlue),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Private Number Mode: our automated WhatsApp alert pings the creator cleanly without exposing their phone.',
+                          style: TextStyle(fontSize: 11, color: Colors.white70, height: 1.3),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
 
               SizedBox(

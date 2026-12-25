@@ -83,6 +83,7 @@ class AppState extends ChangeNotifier {
 
   // Active Influencer Profile (for creator portal view)
   bool _hasCustomCreatorProfile = false;
+  bool get isCreatorOnboarded => _isCreatorOnboarded;
   late Influencer _activeInfluencer;
   Influencer get activeInfluencer => _activeInfluencer;
 
@@ -189,6 +190,15 @@ class AppState extends ChangeNotifier {
 
   bool _isSyncingWithDb = false;
   bool get isSyncingWithDb => _isSyncingWithDb;
+
+  bool _hasMoreCreators = true;
+  bool get hasMoreCreators => _hasMoreCreators;
+
+  bool _isLoadingMoreCreators = false;
+  bool get isLoadingMoreCreators => _isLoadingMoreCreators;
+
+  int _feedPageOffset = 0;
+  int _feedRequestGeneration = 0;
 
   String _generateUuidV4() {
     final rand = Random.secure();
@@ -328,30 +338,11 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  // Asynchronously load real remote data from Supabase
+  // Asynchronously load real remote data from Supabase (server-filtered + paged)
   Future<void> loadFromSupabase() async {
     _isSyncingWithDb = true;
     try {
-      final dbInfluencers = await SupabaseService.fetchInfluencers();
-      if (dbInfluencers.isNotEmpty) {
-        _influencers = dbInfluencers;
-        if (!_hasCustomCreatorProfile && !_isAuthenticated) {
-          _activeInfluencer = _influencers.firstWhere(
-            (inf) => inf.membershipTier == 'gold',
-            orElse: () => _influencers[0],
-          );
-        }
-        if (_selectedInspectorInfluencer == null) {
-          _selectedInspectorInfluencer = _influencers[0];
-          _activePlayingMedia = _influencers[0].topInstagramReel ??
-              (_influencers[0].mediaFeed.isNotEmpty ? _influencers[0].mediaFeed[0] : null);
-        } else {
-          final updatedSelected = _influencers.where((i) => i.id == _selectedInspectorInfluencer!.id);
-          if (updatedSelected.isNotEmpty) {
-            _selectedInspectorInfluencer = updatedSelected.first;
-          }
-        }
-      }
+      await refreshCreatorFeed(fallbackToMockOnEmpty: true, notifyOnStart: false);
 
       final dbViews = await SupabaseService.fetchProfileViews();
       if (dbViews.isNotEmpty) {
@@ -371,6 +362,109 @@ class AppState extends ChangeNotifier {
     } finally {
       _isSyncingWithDb = false;
       notifyListeners();
+    }
+  }
+
+  /// Fetches page 0 for the active city & category default filters (limits egress per session).
+  Future<void> refreshCreatorFeed({
+    bool fallbackToMockOnEmpty = false,
+    bool notifyOnStart = true,
+  }) async {
+    final generation = ++_feedRequestGeneration;
+    _isSyncingWithDb = true;
+    _isLoadingMoreCreators = false;
+    if (notifyOnStart) notifyListeners();
+
+    try {
+      final page = await SupabaseService.fetchInfluencersPage(
+        city: _selectedCity,
+        category: _selectedCategory,
+        limit: SupabaseService.defaultPageSize,
+        offset: 0,
+      );
+      if (generation != _feedRequestGeneration) return;
+
+      if (page.fromNetwork) {
+        if (page.items.isNotEmpty || !fallbackToMockOnEmpty) {
+          _influencers = List<Influencer>.from(page.items);
+          if (_hasCustomCreatorProfile && !_influencers.any((e) => e.id == _activeInfluencer.id)) {
+            _influencers.insert(0, _activeInfluencer);
+          }
+          _feedPageOffset = page.items.length;
+          _hasMoreCreators = page.hasMore;
+        }
+      } else if (fallbackToMockOnEmpty && _influencers.isEmpty) {
+        _influencers = List<Influencer>.from(MockData.initialInfluencers);
+        _feedPageOffset = _influencers.length;
+        _hasMoreCreators = false;
+      }
+
+      if (_influencers.isNotEmpty) {
+        if (!_hasCustomCreatorProfile && !_isAuthenticated) {
+          _activeInfluencer = _influencers.firstWhere(
+            (inf) => inf.membershipTier == 'gold',
+            orElse: () => _influencers[0],
+          );
+        }
+        if (_selectedInspectorInfluencer == null) {
+          _selectedInspectorInfluencer = _influencers[0];
+          _activePlayingMedia = _influencers[0].topInstagramReel ??
+              (_influencers[0].mediaFeed.isNotEmpty ? _influencers[0].mediaFeed[0] : null);
+        } else {
+          final updatedSelected = _influencers.where((i) => i.id == _selectedInspectorInfluencer!.id);
+          if (updatedSelected.isNotEmpty) {
+            _selectedInspectorInfluencer = updatedSelected.first;
+          }
+        }
+      } else {
+        _selectedInspectorInfluencer = null;
+        _activePlayingMedia = null;
+      }
+    } catch (_) {
+      // Preserve existing list on transient error
+    } finally {
+      if (generation == _feedRequestGeneration) {
+        _isSyncingWithDb = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Appends the next server page (`defaultPageSize`) for Spotlight auto-paging & Grid Load More.
+  Future<void> loadMoreCreators() async {
+    if (_isLoadingMoreCreators || _isSyncingWithDb || !_hasMoreCreators) return;
+    final generation = _feedRequestGeneration;
+    _isLoadingMoreCreators = true;
+    notifyListeners();
+
+    try {
+      final page = await SupabaseService.fetchInfluencersPage(
+        city: _selectedCity,
+        category: _selectedCategory,
+        limit: SupabaseService.defaultPageSize,
+        offset: _feedPageOffset,
+      );
+      if (generation != _feedRequestGeneration) return;
+
+      if (page.fromNetwork) {
+        final existingIds = _influencers.map((e) => e.id).toSet();
+        for (final item in page.items) {
+          if (!existingIds.contains(item.id)) {
+            _influencers.add(item);
+          }
+        }
+        _feedPageOffset += page.items.length;
+        _hasMoreCreators = page.hasMore;
+      } else {
+        _hasMoreCreators = false;
+      }
+    } catch (_) {
+      // Ignore transient error
+    } finally {
+      if (generation == _feedRequestGeneration) {
+        _isLoadingMoreCreators = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -410,6 +504,7 @@ class AppState extends ChangeNotifier {
 
   // Real Geolocation update
   void setCoordinates(double lat, double lng, {String? city}) {
+    final previousCity = _selectedCity;
     _latitude = lat;
     _longitude = lng;
     if (city != null && city.isNotEmpty) {
@@ -440,7 +535,11 @@ class AppState extends ChangeNotifier {
       }
     }
 
-    notifyListeners();
+    if (_selectedCity != previousCity) {
+      refreshCreatorFeed();
+    } else {
+      notifyListeners();
+    }
   }
 
   // Sign In / Authentication via Google SSO
@@ -721,13 +820,15 @@ class AppState extends ChangeNotifier {
   }
 
   void setCategory(String category) {
+    if (_selectedCategory == category) return;
     _selectedCategory = category;
-    notifyListeners();
+    refreshCreatorFeed();
   }
 
   void setCity(String city) {
+    if (_selectedCity == city) return;
     _selectedCity = city;
-    notifyListeners();
+    refreshCreatorFeed();
   }
 
   void setPriceRange(RangeValues range) {
@@ -743,8 +844,21 @@ class AppState extends ChangeNotifier {
   void enableGeoLocation(String city) {
     _isGeoLocationEnabled = true;
     _detectedCity = city;
+    if (_selectedCity != city) {
+      _selectedCity = city;
+      refreshCreatorFeed();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Resets all discovery filters and fetches page 0 in a single server call.
+  void resetDiscoveryFilters({String city = "All Locations"}) {
+    _selectedCategory = "All Categories";
     _selectedCity = city;
-    notifyListeners();
+    _priceRange = const RangeValues(500, 20000);
+    _searchQuery = "";
+    refreshCreatorFeed();
   }
 
   // Record profile click
@@ -887,7 +1001,7 @@ class AppState extends ChangeNotifier {
     final inf = _influencers.firstWhere((e) => e.id == influencerId, orElse: () => _activeInfluencer);
     final area = _brandUser.area.isNotEmpty ? _brandUser.area : _brandArea;
     final city = _brandUser.city.isNotEmpty ? _brandUser.city : _selectedCity;
-    final phone = _brandUser.phone.isNotEmpty ? _brandUser.phone : (_userPhone.isNotEmpty ? _userPhone : "+91 98220 81132");
+    final realBrandPhone = _brandUser.phone.trim().isNotEmpty ? _brandUser.phone.trim() : _userPhone.trim();
     final brandName = _brandUser.companyName.isNotEmpty
         ? _brandUser.companyName
         : (_userName.isNotEmpty ? _userName : "Verified Brand Partner");
@@ -901,21 +1015,75 @@ class AppState extends ChangeNotifier {
       brandCategory: "$offerType • Ref #$dealRef",
       brandLocation: "$area, $city",
       brandArea: area,
-      brandPhone: phone,
+      brandPhone: realBrandPhone,
       createdAt: DateTime.now(),
       notifiedViaEmail: true,
       isDirectConnect: true,
       isUnlockedByCreator: true,
     );
     _profileViews.insert(0, connectView);
-    SupabaseService.recordProfileView(connectView);
 
     _statusBanner = "Sending automated WhatsApp inquiry to ${inf.name} (Ref #$dealRef)...";
     notifyListeners();
 
-    final realBrandPhone = _brandUser.phone.trim().isNotEmpty ? _brandUser.phone.trim() : _userPhone.trim();
+    // Ping 1: Server-side privacy-enforced unlock + official WhatsApp alert (`unlock-inquiry`)
+    final unlockRes = await SupabaseService.unlockCreatorInquiry(
+      influencerId: influencerId,
+      dealRef: dealRef,
+      offerType: offerType,
+      brandName: brandName,
+      brandPerson: _brandUser.name,
+      brandEmail: _userEmail.isNotEmpty ? _userEmail : "brand.connect@pulse.in",
+      brandPhone: realBrandPhone,
+      brandLocation: "$area, $city",
+      brandCategory: inf.category,
+      brandBudget: inf.pricePerReel.toInt().toString(),
+      reelTitle: reelTitle ?? (inf.topInstagramReel?.title ?? ''),
+      inquiryNote: customNote ?? '',
+    );
+
+    if (unlockRes['ok'] == true) {
+      final revealed = unlockRes['contact_revealed'] == true;
+      if (revealed) {
+        final idx = _influencers.indexWhere((e) => e.id == influencerId);
+        if (idx != -1) {
+          _influencers[idx] = _influencers[idx].copyWith(
+            contactPrimary: unlockRes['contact_primary']?.toString() ?? _influencers[idx].contactPrimary,
+            contactSecondary: unlockRes['contact_secondary']?.toString() ?? _influencers[idx].contactSecondary,
+            emailPersonal: unlockRes['email_personal']?.toString() ?? _influencers[idx].emailPersonal,
+            emailWork: (unlockRes['email_work']?.toString() ?? '').isNotEmpty
+                ? unlockRes['email_work'].toString()
+                : _influencers[idx].emailWork,
+          );
+          if (_selectedInspectorInfluencer?.id == influencerId) {
+            _selectedInspectorInfluencer = _influencers[idx];
+          }
+        }
+      }
+      final waSent = unlockRes['whatsapp_alert_sent'] == true;
+      final waErr = unlockRes['whatsapp_error']?.toString();
+      _statusBanner = revealed
+          ? (waSent
+              ? "Automated WhatsApp inquiry sent to ${inf.name} (Ref #$dealRef)! Contact unlocked."
+              : "Contact unlocked (Ref #$dealRef). WhatsApp alert: ${waErr ?? unlockRes['whatsapp_status']}.")
+          : (waSent
+              ? "Private WhatsApp inquiry sent to ${inf.name} (Ref #$dealRef)! Connect via IG DM or Work Email."
+              : "Inquiry logged (Ref #$dealRef). WhatsApp alert: ${waErr ?? unlockRes['whatsapp_status']}.");
+      notifyListeners();
+      return {
+        ...unlockRes,
+        'deal_ref': dealRef,
+        'ok': waSent,
+        if (!waSent && waErr != null) 'message': waErr,
+      };
+    }
+
+    // Fallback when unlock-inquiry Edge Function is not deployed yet (or offline/mock mode)
+    SupabaseService.recordProfileView(connectView);
     if (inf.contactPrimary.trim().isEmpty) {
-      _statusBanner = "Contact unlocked (Ref #$dealRef). No WhatsApp number listed for ${inf.name}.";
+      _statusBanner = inf.isPhonePrivate
+          ? "Inquiry logged (Ref #$dealRef)! ${inf.name}'s phone is private — reach out via IG DM or Work Email."
+          : "Contact unlocked (Ref #$dealRef). No WhatsApp number listed for ${inf.name}.";
       notifyListeners();
       return {'ok': false, 'deal_ref': dealRef, 'message': 'No WhatsApp number listed for creator.'};
     }
@@ -936,7 +1104,9 @@ class AppState extends ChangeNotifier {
     );
 
     if (waRes['ok'] == true) {
-      _statusBanner = "Automated WhatsApp inquiry sent to ${inf.name} (Ref #$dealRef)! Contact unlocked.";
+      _statusBanner = inf.isPhonePrivate
+          ? "Private WhatsApp inquiry sent to ${inf.name} (Ref #$dealRef)! Reach out via IG DM or Work Email."
+          : "Automated WhatsApp inquiry sent to ${inf.name} (Ref #$dealRef)! Contact unlocked.";
     } else {
       _statusBanner = "Contact unlocked (Ref #$dealRef). Automated WhatsApp alert failed: ${waRes['message'] ?? 'delivery error'}.";
     }
@@ -1065,7 +1235,7 @@ class AppState extends ChangeNotifier {
       description: description.trim(),
       influencerId: influencer.id,
       influencerName: influencer.name,
-      influencerPhone: influencer.contactPrimary,
+      influencerPhone: influencer.canShareDirectPhone ? influencer.contactPrimary : '',
       influencerFollowers: influencer.followersCount,
       associatedPhones: associatedPhones.trim(),
       venue: venue.trim(),
@@ -1077,7 +1247,7 @@ class AppState extends ChangeNotifier {
       status: initialStatus,
       creatorNotified: true,
       handoffNotes:
-          'Hand over this common QR Code ($qrToken) physically or digitally to ${influencer.name} (${influencer.contactPrimary}). Customers arriving at $venue present this code from ${influencer.name} so your team can verify matching entries.',
+          'Hand over this common QR Code ($qrToken) physically or digitally to ${influencer.name} (${influencer.canShareDirectPhone ? influencer.contactPrimary : 'IG DM / Work Email'}). Customers arriving at $venue present this code from ${influencer.name} so your team can verify matching entries.',
       createdAt: now,
     );
 
@@ -1111,6 +1281,15 @@ class AppState extends ChangeNotifier {
       SupabaseService.sendWhatsAppProfileViewAlert(
         influencerPhone: influencer.contactPrimary.trim(),
         influencerTier: influencer.membershipTier,
+        brandName: resolvedBrandName,
+        brandPerson: _brandUser.name,
+        brandPhone: associatedPhones.trim(),
+        brandLocation: venue.trim(),
+        brandCategory: '$eventType QR: $qrToken',
+      );
+    } else {
+      SupabaseService.sendCampaignWhatsAppAlert(
+        influencerId: influencer.id,
         brandName: resolvedBrandName,
         brandPerson: _brandUser.name,
         brandPhone: associatedPhones.trim(),

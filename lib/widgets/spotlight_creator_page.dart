@@ -133,16 +133,6 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
     return items[idx].title;
   }
 
-  void _openWhatsAppInquiry(Influencer creator) {
-    final dealRef = widget.appState.getDealRefFor(creator.id);
-    InquiryBridgeService.openBrandedWhatsAppChat(
-      creator: creator,
-      brand: widget.appState.brandUser,
-      dealRef: dealRef,
-      reelTitle: _activeReelTitle,
-    );
-  }
-
   void _openIgDmBrief(Influencer creator) {
     final dealRef = widget.appState.getDealRefFor(creator.id);
     InquiryBridgeService.copyIgBriefAndOpenInstagram(
@@ -351,7 +341,7 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
                                         key: ValueKey('spotlight_player_${creator.id}_${item.id}'),
                                         media: item,
                                         height: double.infinity,
-                                        autoPlay: false,
+                                        autoPlay: true,
                                       )
                                     : ClipRRect(
                                         borderRadius: BorderRadius.circular(16),
@@ -691,9 +681,9 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
                                   child: SizedBox(
                                     height: 34,
                                     child: ElevatedButton.icon(
-                                      onPressed: () => _openWhatsAppInquiry(creator),
-                                      icon: const Icon(Icons.chat_bubble_outline, size: 13),
-                                      label: const Text('WhatsApp', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                      onPressed: () => _openInquiryComposer(creator),
+                                      icon: const Icon(Icons.send_rounded, size: 13),
+                                      label: const Text('Send Inquiry', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: AppTheme.appleGreen,
                                         foregroundColor: Colors.black,
@@ -946,7 +936,12 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            Text('WhatsApp / Phone: ${creator.contactPrimary}', style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
+                            Text(
+                              creator.canShareDirectPhone
+                                  ? 'WhatsApp / Phone: ${creator.contactPrimary}'
+                                  : 'WhatsApp: Private (Automated Alert Sent)',
+                              style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
+                            ),
                             const SizedBox(height: 2),
                             Text('Email: ${creator.emailWork}', style: const TextStyle(fontSize: 11.5, color: Colors.white70)),
                           ],
@@ -1002,9 +997,9 @@ class SpotlightCreatorPageState extends State<SpotlightCreatorPage> {
                                   child: SizedBox(
                                     height: 40,
                                     child: ElevatedButton.icon(
-                                      onPressed: () => _openWhatsAppInquiry(creator),
-                                      icon: const Icon(Icons.chat_bubble_outline, size: 15),
-                                      label: const Text('Chat on WhatsApp', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                      onPressed: () => _openInquiryComposer(creator),
+                                      icon: const Icon(Icons.send_rounded, size: 15),
+                                      label: const Text('Send Another Inquiry', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: AppTheme.appleGreen,
                                         foregroundColor: Colors.black,

@@ -664,7 +664,9 @@ class _CreateCampaignDialogState extends State<_CreateCampaignDialog> {
 
   void _syncPhonesField() {
     final brandPhone = widget.appState.brandUser.phone.trim();
-    final creatorPhone = _selectedInfluencer.contactPrimary.trim();
+    final creatorPhone = _selectedInfluencer.canShareDirectPhone
+        ? _selectedInfluencer.contactPrimary.trim()
+        : '';
     final phones = [
       if (brandPhone.isNotEmpty) 'Brand: $brandPhone',
       if (creatorPhone.isNotEmpty) 'Creator: $creatorPhone',

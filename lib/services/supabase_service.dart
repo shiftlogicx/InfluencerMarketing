@@ -14,6 +14,12 @@ class SupabaseService {
   static const String apiKey =
       "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptYnV0cHNscm1icnFuY3Vpb3dyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMxMjM1MDUsImV4cCI6MjEwODY5OTUwNX0.lViAWCu7qNUdpgWa-3vjguZ0KS32IfB0TyLKJeFsIc8";
   static const Duration _timeout = Duration(seconds: 12);
+  static const int defaultPageSize = 12;
+  static const int maxPortfolioImageBytes = 350 * 1024;
+  static const String _publicInfluencerColumns =
+      "id,name,age,city,state,email_work,social_links,collabs,category,price_per_reel,"
+      "portfolio_images,membership_tier,membership_expiry,bio,followers_count,rating,"
+      "impressions_count,views_count,created_at,updated_at";
 
   static Map<String, String> get _headers => {
         "apikey": apiKey,
@@ -30,6 +36,9 @@ class SupabaseService {
     required String filename,
     String contentType = "image/jpeg",
   }) async {
+    if (bytes.isEmpty || bytes.length > maxPortfolioImageBytes) {
+      return null;
+    }
     try {
       final uploadUrl = "$url/storage/v1/object/creator-portfolio/$filename";
       final res = await http.post(
@@ -38,10 +47,11 @@ class SupabaseService {
           "apikey": apiKey,
           "Authorization": "Bearer $apiKey",
           "Content-Type": contentType,
+          "cache-control": "public, max-age=2592000",
           "x-upsert": "true",
         },
         body: bytes,
-      );
+      ).timeout(_timeout);
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         return "$url/storage/v1/object/public/creator-portfolio/$filename";
@@ -185,23 +195,79 @@ class SupabaseService {
   // -------------------------------------------------------------
   // CREATORS: users_influencer table
   // -------------------------------------------------------------
-  static Future<List<Influencer>> fetchInfluencers() async {
+  static Future<List<Influencer>> fetchInfluencers({
+    String? city,
+    String? category,
+    double? maxPrice,
+    int limit = defaultPageSize,
+    int offset = 0,
+  }) async {
+    final page = await fetchInfluencersPage(
+      city: city,
+      category: category,
+      maxPrice: maxPrice,
+      limit: limit,
+      offset: offset,
+    );
+    if (page.fromNetwork) {
+      return page.items;
+    }
+    return offset == 0 ? MockData.initialInfluencers : const [];
+  }
+
+  /// Fetches a server-filtered, paginated discovery slice (never downloads nationwide PII).
+  static Future<({List<Influencer> items, bool hasMore, bool fromNetwork})> fetchInfluencersPage({
+    String? city,
+    String? category,
+    double? maxPrice,
+    int limit = defaultPageSize,
+    int offset = 0,
+  }) async {
+    final filters = <String>[
+      "order=rating.desc,created_at.desc",
+      "limit=$limit",
+      "offset=$offset",
+    ];
+    final cleanCity = (city ?? "").trim();
+    if (cleanCity.isNotEmpty && cleanCity != "All Locations") {
+      filters.add("city=ilike.${Uri.encodeComponent('*$cleanCity*')}");
+    }
+    final cleanCategory = (category ?? "").trim();
+    if (cleanCategory.isNotEmpty && cleanCategory != "All Categories") {
+      filters.add("category=eq.${Uri.encodeComponent(cleanCategory)}");
+    }
+    if (maxPrice != null && maxPrice > 0 && maxPrice < 20000) {
+      filters.add("price_per_reel=lte.${maxPrice.toInt()}");
+    }
+    final querySuffix = filters.join("&");
+
     try {
-      final res = await http.get(
-        Uri.parse("$url/rest/v1/users_influencer?select=*&order=created_at.desc"),
+      // 1. Prefer dedicated non-PII discovery view (zero creator phones/emails exposed)
+      final viewRes = await http.get(
+        Uri.parse("$url/rest/v1/public_influencers?select=*&$querySuffix"),
         headers: _headers,
-      );
+      ).timeout(_timeout);
+      if (viewRes.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(viewRes.body);
+        final items = data.map((item) => _mapJsonToInfluencer(item)).toList();
+        return (items: items, hasMore: items.length >= limit, fromNetwork: true);
+      }
+
+      // 2. Fallback to explicit non-PII column projection on users_influencer
+      final res = await http.get(
+        Uri.parse("$url/rest/v1/users_influencer?select=$_publicInfluencerColumns&$querySuffix"),
+        headers: _headers,
+      ).timeout(_timeout);
 
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(res.body);
-        if (data.isNotEmpty) {
-          return data.map((item) => _mapJsonToInfluencer(item)).toList();
-        }
+        final items = data.map((item) => _mapJsonToInfluencer(item)).toList();
+        return (items: items, hasMore: items.length >= limit, fromNetwork: true);
       }
-    } catch (e) {
-      // Fallback
+    } catch (_) {
+      // Offline / unreachable fallback handled by caller
     }
-    return MockData.initialInfluencers;
+    return (items: const <Influencer>[], hasMore: false, fromNetwork: false);
   }
 
   static Future<bool> saveInfluencer(Influencer inf, {double? lat, double? lng, bool isOnboarded = true}) async {
@@ -288,12 +354,18 @@ class SupabaseService {
       }
     }
 
-    // 2. Check remote Supabase users_influencer rows
+    // 2. Check remote Supabase public_influencers view (fallback to users_influencer)
     try {
-      final res = await http.get(
-        Uri.parse("$url/rest/v1/users_influencer?select=id,name,social_links"),
+      var res = await http.get(
+        Uri.parse("$url/rest/v1/public_influencers?select=id,name,social_links"),
         headers: _headers,
-      );
+      ).timeout(_timeout);
+      if (res.statusCode != 200) {
+        res = await http.get(
+          Uri.parse("$url/rest/v1/users_influencer?select=id,name,social_links"),
+          headers: _headers,
+        ).timeout(_timeout);
+      }
       if (res.statusCode == 200) {
         final List<dynamic> rows = jsonDecode(res.body);
         for (final row in rows) {
@@ -372,6 +444,20 @@ class SupabaseService {
     try {
       final clean = email.toLowerCase().trim();
       if (clean.isEmpty) return null;
+
+      // Prefer server-side creator_self hydrate (works even after strict anon SELECT revoke)
+      final fnRes = await http.post(
+        Uri.parse("$url/functions/v1/unlock-inquiry"),
+        headers: _headers,
+        body: jsonEncode({"mode": "creator_self", "email": clean}),
+      ).timeout(_timeout);
+      if (fnRes.statusCode == 200) {
+        final Map<String, dynamic> decoded = jsonDecode(fnRes.body);
+        if (decoded['ok'] == true && decoded['influencer'] is Map<String, dynamic>) {
+          return _mapJsonToInfluencer(decoded['influencer'] as Map<String, dynamic>);
+        }
+      }
+
       final res = await http.get(
         Uri.parse("$url/rest/v1/users_influencer?email_work=eq.${Uri.encodeComponent(clean)}&limit=1"),
         headers: _headers,
@@ -568,6 +654,87 @@ class SupabaseService {
     });
   }
 
+  static Future<Map<String, dynamic>> unlockCreatorInquiry({
+    required String influencerId,
+    required String dealRef,
+    required String offerType,
+    required String brandName,
+    required String brandPerson,
+    required String brandEmail,
+    required String brandPhone,
+    required String brandLocation,
+    required String brandCategory,
+    String brandBudget = "",
+    String reelTitle = "",
+    String inquiryNote = "",
+  }) async {
+    try {
+      final res = await http.post(
+        Uri.parse("$url/functions/v1/unlock-inquiry"),
+        headers: _headers,
+        body: jsonEncode({
+          "mode": "brand_unlock",
+          "influencer_id": influencerId,
+          "deal_ref": dealRef,
+          "offer_type": offerType,
+          "brand_name": brandName,
+          "brand_person": brandPerson,
+          "brand_email": brandEmail,
+          "brand_phone": brandPhone,
+          "brand_location": brandLocation,
+          "brand_category": brandCategory,
+          "brand_budget": brandBudget,
+          "reel_title": reelTitle,
+          "inquiry_note": inquiryNote,
+        }),
+      ).timeout(_timeout);
+      if (res.statusCode == 404) {
+        return {"ok": false, "fallback_needed": true, "http_status": 404};
+      }
+      final Map<String, dynamic> body =
+          res.body.isNotEmpty ? (jsonDecode(res.body) as Map<String, dynamic>) : {};
+      final isNotFound = body["status"] == "not_found";
+      return {
+        "ok": res.statusCode == 200 && body["ok"] == true,
+        if (isNotFound) "fallback_needed": true,
+        "http_status": res.statusCode,
+        ...body,
+      };
+    } catch (e) {
+      return {
+        "ok": false,
+        "fallback_needed": true,
+        "status": "network_error",
+        "message": e.toString(),
+      };
+    }
+  }
+
+  static Future<void> sendCampaignWhatsAppAlert({
+    required String influencerId,
+    required String brandName,
+    required String brandPerson,
+    required String brandPhone,
+    required String brandLocation,
+    required String brandCategory,
+  }) async {
+    try {
+      await http.post(
+        Uri.parse("$url/functions/v1/unlock-inquiry"),
+        headers: _headers,
+        body: jsonEncode({
+          "mode": "campaign_alert",
+          "influencer_id": influencerId,
+          "brand_name": brandName,
+          "brand_person": brandPerson,
+          "brand_phone": brandPhone,
+          "brand_location": brandLocation,
+          "brand_category": brandCategory,
+        }),
+      ).timeout(_timeout);
+    } catch (_) {}
+  }
+
   static Future<Map<String, dynamic>> _invokeSendWhatsApp(
       Map<String, dynamic> payload) async {
     try {
@@ -630,9 +797,9 @@ class SupabaseService {
       address: json['address']?.toString() ?? "",
       city: json['city']?.toString() ?? "Pune",
       state: json['state']?.toString() ?? "Maharashtra",
-      contactPrimary: json['contact_primary']?.toString() ?? "+91 98000 00000",
+      contactPrimary: json['contact_primary']?.toString() ?? "",
       contactSecondary: json['contact_secondary']?.toString() ?? "",
-      emailPersonal: json['email_personal']?.toString() ?? "creator@gmail.com",
+      emailPersonal: json['email_personal']?.toString() ?? "",
       emailWork: json['email_work']?.toString() ?? "creator.work@gmail.com",
       socialLinks: social,
       collabs: collabs,

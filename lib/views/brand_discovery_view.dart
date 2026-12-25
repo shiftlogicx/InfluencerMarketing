@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../models/influencer.dart';
 import '../models/platform_media.dart';
 import '../services/app_state.dart';
-import '../services/inquiry_bridge_service.dart';
 import '../services/mock_data.dart';
 import '../services/web_auth_bridge.dart';
 import '../theme/app_theme.dart';
@@ -179,6 +178,11 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                                 itemCount: filtered.length,
                               onPageChanged: (idx) {
                                 setState(() => _currentFeedIndex = idx);
+                                if (idx >= filtered.length - 3 &&
+                                    state.hasMoreCreators &&
+                                    !state.isLoadingMoreCreators) {
+                                  state.loadMoreCreators();
+                                }
                               },
                               itemBuilder: (ctx, idx) {
                                 final creator = filtered[idx];
@@ -868,7 +872,44 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
+      children: [
+        ...rows,
+        if (state.hasMoreCreators || state.isLoadingMoreCreators) ...[
+          const SizedBox(height: 24),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: state.isLoadingMoreCreators ? null : () => state.loadMoreCreators(),
+              icon: state.isLoadingMoreCreators
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.appleBlue),
+                    )
+                  : const Icon(Icons.expand_more_rounded, size: 18),
+              label: Text(
+                state.isLoadingMoreCreators
+                    ? "Loading next page..."
+                    : "Load More Creators (${state.selectedCity})",
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.appleBlue,
+                side: BorderSide(color: AppTheme.appleBlue.withValues(alpha: 0.45)),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+        ] else if (influencers.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Center(
+            child: Text(
+              "Showing all ${influencers.length} matching creators in ${state.selectedCity}",
+              style: const TextStyle(fontSize: 11.5, color: AppTheme.textTertiary),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -1154,16 +1195,19 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
                               height: 38,
                               child: ElevatedButton.icon(
                                 onPressed: () {
-                                  InquiryBridgeService.openBrandedWhatsAppChat(
+                                  InquiryComposerDialog.show(
+                                    context,
+                                    appState: widget.appState,
                                     creator: creator,
-                                    brand: widget.appState.brandUser,
-                                    dealRef: widget.appState.getDealRefFor(creator.id),
                                     reelTitle: creator.topInstagramReel?.title,
+                                    onCompleted: () {
+                                      if (mounted) setState(() {});
+                                    },
                                   );
                                 },
-                                icon: const Icon(Icons.chat_bubble_outline, size: 13),
+                                icon: const Icon(Icons.send_rounded, size: 13),
                                 label: const Text(
-                                  "WhatsApp",
+                                  "Send Inquiry",
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
@@ -1240,7 +1284,14 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
           ],
         ),
         const SizedBox(height: 5),
-        Text("Phone: ${creator.contactPrimary}", maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w500)),
+        Text(
+          creator.canShareDirectPhone
+              ? "Phone: ${creator.contactPrimary}"
+              : "Phone: Private (Automated Alert Sent)",
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w500),
+        ),
         Text("Email: ${creator.emailWork}", maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w500)),
         Text("IG: ${creator.socialLinks['ig'] ?? '@creator'}", maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: AppTheme.appleBlue, fontWeight: FontWeight.w500)),
       ],
@@ -1265,14 +1316,28 @@ class _BrandDiscoveryViewState extends State<BrandDiscoveryView> {
             style: TextStyle(color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: () {
-              widget.appState.setCategory("All Categories");
-              widget.appState.setCity("Pune");
-              widget.appState.setPriceRange(const RangeValues(500, 20000));
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.surfaceElevated),
-            child: const Text("Reset All Filters"),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              ElevatedButton(
+                onPressed: () {
+                  _searchController.clear();
+                  widget.appState.resetDiscoveryFilters(city: "All Locations");
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.appleBlue),
+                child: const Text("Show All Locations & Categories", style: TextStyle(color: Colors.white)),
+              ),
+              OutlinedButton(
+                onPressed: () {
+                  _searchController.clear();
+                  widget.appState.resetDiscoveryFilters(city: "Pune");
+                },
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: AppTheme.borderSubtle)),
+                child: const Text("Reset to Pune", style: TextStyle(color: Colors.white70)),
+              ),
+            ],
           )
         ],
       ),

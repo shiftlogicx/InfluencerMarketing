@@ -733,11 +733,17 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
         ),
         const SizedBox(height: 12),
 
-        _buildDirectContactItem(context, "Primary Phone / WhatsApp", creator.contactPrimary, Icons.phone_android),
-        if (creator.contactSecondary.isNotEmpty)
+        _buildDirectContactItem(
+          context,
+          "Primary Phone / WhatsApp",
+          creator.canShareDirectPhone ? creator.contactPrimary : "Private (Automated Alert Sent)",
+          Icons.phone_android,
+        ),
+        if (creator.canShareDirectPhone && creator.contactSecondary.isNotEmpty)
           _buildDirectContactItem(context, "Secondary Phone", creator.contactSecondary, Icons.phone),
         _buildDirectContactItem(context, "Work / Agency Email", creator.emailWork, Icons.business_center_outlined),
-        _buildDirectContactItem(context, "Personal Email", creator.emailPersonal, Icons.email_outlined),
+        if (creator.canShareDirectPhone && creator.emailPersonal.isNotEmpty)
+          _buildDirectContactItem(context, "Personal Email", creator.emailPersonal, Icons.email_outlined),
 
         const SizedBox(height: 12),
         Row(
@@ -745,15 +751,18 @@ class _InfluencerDetailModalState extends State<InfluencerDetailModal> {
             Expanded(
               child: ElevatedButton.icon(
                 onPressed: () {
-                  InquiryBridgeService.openBrandedWhatsAppChat(
+                  InquiryComposerDialog.show(
+                    context,
+                    appState: widget.appState,
                     creator: creator,
-                    brand: widget.appState.brandUser,
-                    dealRef: widget.appState.getDealRefFor(creator.id),
                     reelTitle: _activeMedia?.title ?? creator.topInstagramReel?.title,
+                    onCompleted: () {
+                      if (mounted) setState(() {});
+                    },
                   );
                 },
-                icon: const Icon(Icons.chat_bubble_outline, size: 15),
-                label: const Text("Chat on WhatsApp", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                icon: const Icon(Icons.send_rounded, size: 15),
+                label: const Text("Send Another Inquiry", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.appleGreen,
                   foregroundColor: Colors.black,

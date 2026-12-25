@@ -505,9 +505,13 @@ class _OmniChannelInspectorViewState extends State<OmniChannelInspectorView> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                _buildContactInfoRow(Icons.phone_android, "WhatsApp / Phone", creator.contactPrimary),
+                _buildContactInfoRow(
+                  Icons.phone_android,
+                  "WhatsApp / Phone",
+                  creator.canShareDirectPhone ? creator.contactPrimary : "Private (Automated Alert Sent)",
+                ),
                 _buildContactInfoRow(Icons.email_outlined, "Work Email", creator.emailWork),
-                _buildContactInfoRow(Icons.pin_drop_outlined, "Studio / Area", "${creator.address}, ${creator.city}"),
+                _buildContactInfoRow(Icons.pin_drop_outlined, "City", "${creator.city}, ${creator.state}"),
               ],
             )
           : Column(

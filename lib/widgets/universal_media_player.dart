@@ -26,6 +26,7 @@ class UniversalMediaPlayer extends StatefulWidget {
 
 class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
   bool _isPlaying = false;
+  bool _isMuted = false;
 
   @override
   void initState() {
@@ -36,7 +37,7 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
   @override
   void didUpdateWidget(covariant UniversalMediaPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.media.id != widget.media.id) {
+    if (oldWidget.media.id != widget.media.id || oldWidget.autoPlay != widget.autoPlay) {
       _isPlaying = widget.autoPlay;
     }
   }
@@ -88,6 +89,20 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
                         IconButton(
                           constraints: const BoxConstraints(),
                           padding: const EdgeInsets.all(4),
+                          icon: Icon(
+                            _isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                            size: 16,
+                            color: _isMuted ? AppTheme.textSecondary : AppTheme.appleGreen,
+                          ),
+                          tooltip: _isMuted ? "Unmute Audio" : "Mute Audio",
+                          onPressed: () {
+                            setState(() => _isMuted = !_isMuted);
+                          },
+                        ),
+                        const SizedBox(width: 2),
+                        IconButton(
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(4),
                           icon: const Icon(Icons.open_in_new, size: 15, color: Colors.white70),
                           tooltip: "Open on ${media.platform.displayName}",
                           onPressed: _openInNewTab,
@@ -105,7 +120,12 @@ class _UniversalMediaPlayerState extends State<UniversalMediaPlayer> {
                       ],
                     ),
                   ),
-                  Expanded(child: PlatformEmbeddedMediaView(media: media)),
+                  Expanded(
+                    child: PlatformEmbeddedMediaView(
+                      media: media,
+                      muted: _isMuted,
+                    ),
+                  ),
                 ],
               )
             : GestureDetector(

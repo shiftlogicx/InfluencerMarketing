@@ -18,6 +18,7 @@ Add these in **Supabase Dashboard → Project (`zmbutpslrmbrqncuiowr`) → Edge 
 - `WHATSAPP_WELCOME_TEMPLATE` = `influencer_welcome`
 - `WHATSAPP_VIEW_TEMPLATE` = `influencer_profile_view`
 - `WHATSAPP_FORCE_TEMPLATE` = `false` *(Set `true` in production to skip the initial 24h free-text attempt)*
+- `APP_PORTAL_URL` = `https://creatorpulse-app.web.app` *(Optional; web portal URL linked inside inquiry & alert messages)*
 
 *(Optional Twilio fallback instead of Meta: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`.)*
 

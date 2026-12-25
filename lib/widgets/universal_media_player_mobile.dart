@@ -2,13 +2,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../models/platform_media.dart';
 import '../services/web_auth_bridge.dart';
 
 class PlatformEmbeddedMediaView extends StatefulWidget {
   final PlatformMedia media;
+  final bool muted;
 
-  const PlatformEmbeddedMediaView({super.key, required this.media});
+  const PlatformEmbeddedMediaView({
+    super.key,
+    required this.media,
+    this.muted = false,
+  });
 
   @override
   State<PlatformEmbeddedMediaView> createState() => _PlatformEmbeddedMediaViewState();
@@ -30,8 +36,8 @@ class _PlatformEmbeddedMediaViewState extends State<PlatformEmbeddedMediaView> {
   @override
   void didUpdateWidget(covariant PlatformEmbeddedMediaView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.media.id != widget.media.id) {
-      _controller?.loadRequest(Uri.parse(widget.media.embedUrl));
+    if (oldWidget.media.id != widget.media.id || oldWidget.muted != widget.muted) {
+      _controller?.loadRequest(Uri.parse(widget.media.embedUrlWith(muted: widget.muted)));
     }
   }
 
@@ -39,8 +45,11 @@ class _PlatformEmbeddedMediaViewState extends State<PlatformEmbeddedMediaView> {
     if (!_supportsWebView) return;
     final ctrl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF0D0D12))
-      ..loadRequest(Uri.parse(widget.media.embedUrl));
+      ..setBackgroundColor(const Color(0xFF0D0D12));
+    if (ctrl.platform is AndroidWebViewController) {
+      (ctrl.platform as AndroidWebViewController).setMediaPlaybackRequiresUserGesture(false);
+    }
+    ctrl.loadRequest(Uri.parse(widget.media.embedUrlWith(muted: widget.muted)));
     _controller = ctrl;
   }
 
